@@ -56,6 +56,23 @@ def check_max_width(max_width):
         raise ValueError(f"max width must be a positive integer, not {max_width}")
 
 
+def check_min_width(min_width, max_width=None):
+    """Raise ValueError unless min_width is None or a positive integer.
+
+    It must not be greater than max_width either, when both are given.
+    """
+    if min_width is None:
+        return
+    if isinstance(min_width, bool) or not isinstance(min_width, int):
+        raise ValueError(f"min width must be a positive integer, not {min_width!r}")
+    if min_width < 1:
+        raise ValueError(f"min width must be a positive integer, not {min_width}")
+    if max_width is not None and min_width > max_width:
+        raise ValueError(
+            f"min width {min_width} is greater than max width {max_width}"
+        )
+
+
 def truncate(cell: str, max_width: int) -> str:
     """Return cell cut to at most max_width columns, ending in an ellipsis.
 
@@ -109,7 +126,9 @@ class RowTooLongError(ValueError):
         super().__init__(f"line {row + 1} of the table {self.detail}")
 
 
-def format_table(lines: list[str], align=None, *, max_width=None) -> list[str]:
+def format_table(
+    lines: list[str], align=None, *, max_width=None, min_width=None
+) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
     align, if given, is a list of "left", "right" or "center", one per column
@@ -121,10 +140,15 @@ def format_table(lines: list[str], align=None, *, max_width=None) -> list[str]:
     With max_width, a cell wider than that many columns is cut and ends in an
     ellipsis, so that no cell is wider than max_width.
 
+    With min_width, every column is at least that many columns wide, even
+    when all its cells are shorter; a column already wider is unchanged. A
+    min_width greater than max_width raises ValueError.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
     check_max_width(max_width)
+    check_min_width(min_width, max_width)
     rows = [_split_row(line) for line in lines]
     markers = rows[1]
     column_count = len(rows[0])
@@ -148,8 +172,8 @@ def format_table(lines: list[str], align=None, *, max_width=None) -> list[str]:
     for column, marker in enumerate(markers):
         left = ":" if marker.startswith(":") else ""
         right = ":" if marker.endswith(":") else ""
-        min_width = 3 + len(left) + len(right)
-        width = max(min_width, max(display_width(row[column]) for row in data))
+        narrowest = max(3 + len(left) + len(right), min_width or 0)
+        width = max(narrowest, max(display_width(row[column]) for row in data))
         markers[column] = left + "-" * (width - len(left) - len(right)) + right
         for row in data:
             row[column] = _pad(row[column], width, marker)

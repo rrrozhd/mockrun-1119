@@ -68,6 +68,37 @@ becomes
 | 東京タワー | 東京都港区…  |
 ```
 
+Make every column at least 8 columns wide:
+
+```sh
+python3 -m mdtable --min-width 8 notes.md
+```
+
+`--min-width N` pads every column of every table to at least `N` columns,
+even when all its cells are shorter; the alignment row's dashes fill the
+wider column, and the cells are padded as the column's alignment says. A
+column that is already wider is unchanged. Width is counted as for padding.
+`N` must be a positive whole number, and not greater than `--max-width` when
+both are given; anything else is wrong usage (exit code 2). It works with
+`--align`, `--max-width`, `--check` and `--write` too. For example, with
+`--min-width 8`:
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| Fig | 12000 |
+```
+
+becomes
+
+```markdown
+| Item       |      Qty |
+| ---------- | -------: |
+| Watermelon |        2 |
+| Fig        |    12000 |
+```
+
 Format files in place:
 
 ```sh
