@@ -32,6 +32,35 @@ Check whether files are already formatted, without writing anything:
 python3 -m mdtable --check notes.md docs/*.md
 ```
 
+Show what formatting would change, still without writing anything:
+
+```sh
+python3 -m mdtable --check --diff notes.md docs/*.md
+```
+
+`--diff` goes with `--check`; on its own it is wrong usage (exit code 2). For
+each input that is not formatted it prints a unified diff to stdout, from the
+input as it is to its formatted form, with the file's name (or `stdin`) in
+both header lines. Formatted inputs print nothing. The "is not formatted"
+lines still go to stderr and the exit codes are those of `--check`. The diff
+shows the result of the other options, such as `--align` and `--max-width`.
+Line endings are kept as they are, and a last line without a newline is
+marked with `\ No newline at end of file`. For example:
+
+```diff
+--- notes.md
++++ notes.md
+@@ -1,5 +1,5 @@
+ # Stock
+ 
+-|Fruit|Count|
+-|---|--:|
+-|Apple|14|
++| Fruit | Count |
++| ----- | ----: |
++| Apple |    14 |
+```
+
 Print the version:
 
 ```sh
