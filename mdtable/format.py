@@ -104,17 +104,28 @@ def check_sort(sort):
         raise ValueError(f"sort column must be a positive integer, not {sort!r}")
 
 
-def sort_rows(rows: list[list[str]], column: int) -> list[list[str]]:
+def check_reverse(reverse, sort):
+    """Raise ValueError if reverse is asked for without a sort column."""
+    if reverse and sort is None:
+        raise ValueError("reverse needs a sort column")
+
+
+def sort_rows(
+    rows: list[list[str]], column: int, reverse: bool = False
+) -> list[list[str]]:
     """Return rows ordered by the cell at index column, smallest first.
 
     The cells are compared as numbers when every one of them is a number
     (digits with an optional sign, decimal point and exponent), and as text,
     by code point, otherwise. Rows that compare equal keep their order.
+
+    With reverse, the largest comes first, by the same comparison; rows that
+    compare equal still keep their order.
     """
     cells = [row[column] for row in rows]
     if all(_NUMBER.fullmatch(cell) for cell in cells):
-        return sorted(rows, key=lambda row: Decimal(row[column]))
-    return sorted(rows, key=lambda row: row[column])
+        return sorted(rows, key=lambda row: Decimal(row[column]), reverse=reverse)
+    return sorted(rows, key=lambda row: row[column], reverse=reverse)
 
 
 HEADER_CASES = ("upper", "lower", "title")
@@ -186,6 +197,7 @@ def format_table(
     max_width=None,
     min_width=None,
     sort=None,
+    reverse=False,
     header_case=None,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
@@ -206,7 +218,8 @@ def format_table(
     With sort, a 1-based column number, the body rows are ordered by their
     cell in that column as sort_rows does, on the cells as they are before
     max_width cuts them. A table with fewer columns than sort keeps its rows
-    in their order.
+    in their order. With reverse as well, the order is largest first; reverse
+    without sort raises ValueError.
 
     With header_case, "upper", "lower" or "title", the header's cells are
     rewritten in that case as change_case does, before max_width cuts them.
@@ -218,6 +231,7 @@ def format_table(
     check_max_width(max_width)
     check_min_width(min_width, max_width)
     check_sort(sort)
+    check_reverse(reverse, sort)
     check_header_case(header_case)
     rows = [_split_row(line) for line in lines]
     markers = rows[1]
@@ -236,7 +250,7 @@ def format_table(
     for row in rows[2:]:
         row.extend([""] * (column_count - len(row)))
     if sort is not None and sort <= column_count:
-        rows[2:] = sort_rows(rows[2:], sort - 1)
+        rows[2:] = sort_rows(rows[2:], sort - 1, reverse)
     if header_case is not None:
         rows[0] = [change_case(cell, header_case) for cell in rows[0]]
     data = [rows[0], *rows[2:]]
