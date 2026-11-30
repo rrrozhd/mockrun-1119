@@ -11,6 +11,7 @@ from . import __version__
 from .format import (
     RowTooLongError,
     check_max_width,
+    check_min_width,
     check_sort,
     format_table,
     parse_align,
@@ -25,19 +26,20 @@ def _align(value):
         raise argparse.ArgumentTypeError(str(error))
 
 
-def format_text(text, align=None, *, max_width=None, sort=None):
+def format_text(text, align=None, *, max_width=None, min_width=None, sort=None):
     """Return text with every pipe table formatted and all else untouched.
 
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width and sort, if given, are passed on to format_table for every
-    table.
+    max_width, min_width and sort, if given, are passed on to format_table
+    for every table.
 
     A table row with more cells than its header raises ValueError, whose
     message gives the row's line number in text.
     """
     check_max_width(max_width)
+    check_min_width(min_width, max_width)
     check_sort(sort)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
@@ -51,7 +53,11 @@ def format_text(text, align=None, *, max_width=None, sort=None):
         indent = header[: len(header) - len(header.lstrip(" "))]
         try:
             rows = format_table(
-                bodies[start:end], align, max_width=max_width, sort=sort
+                bodies[start:end],
+                align,
+                max_width=max_width,
+                min_width=min_width,
+                sort=sort,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -150,6 +156,12 @@ def main(argv=None):
         help="cut cells wider than N columns, ending them with an ellipsis",
     )
     parser.add_argument(
+        "--min-width",
+        type=_positive,
+        metavar="N",
+        help="make every column at least N columns wide",
+    )
+    parser.add_argument(
         "--sort",
         type=_positive,
         metavar="N",
@@ -169,6 +181,15 @@ def main(argv=None):
         parser.error("--write needs at least one FILE")
     if args.diff and not args.check:
         parser.error("--diff needs --check")
+    if (
+        args.min_width is not None
+        and args.max_width is not None
+        and args.min_width > args.max_width
+    ):
+        parser.error(
+            f"--min-width {args.min_width} is greater than "
+            f"--max-width {args.max_width}"
+        )
     if len(args.files) > 1 and not (args.check or args.write):
         parser.error("several files need --check or --write")
 
@@ -184,7 +205,11 @@ def main(argv=None):
             # Bytes in and out: text mode would rewrite line endings.
             text = data.decode("utf-8")
             result = format_text(
-                text, args.align, max_width=args.max_width, sort=args.sort
+                text,
+                args.align,
+                max_width=args.max_width,
+                min_width=args.min_width,
+                sort=args.sort,
             )
             if args.check:
                 if result != text:
