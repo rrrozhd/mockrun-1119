@@ -9,10 +9,13 @@ import tempfile
 
 from . import __version__
 from .format import (
+    HEADER_CASES,
     RowTooLongError,
     check_compact,
+    check_header_case,
     check_max_width,
     check_min_width,
+    check_reverse,
     check_sort,
     format_table,
     parse_align,
@@ -28,15 +31,23 @@ def _align(value):
 
 
 def format_text(
-    text, align=None, *, max_width=None, min_width=None, sort=None, compact=False
+    text,
+    align=None,
+    *,
+    max_width=None,
+    min_width=None,
+    sort=None,
+    reverse=False,
+    header_case=None,
+    compact=False,
 ):
     """Return text with every pipe table formatted and all else untouched.
 
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width, min_width, sort and compact, if given, are passed on to
-    format_table for every table.
+    max_width, min_width, sort, reverse, header_case and compact, if given,
+    are passed on to format_table for every table.
 
     A table row with more cells than its header raises ValueError, whose
     message gives the row's line number in text.
@@ -44,6 +55,8 @@ def format_text(
     check_max_width(max_width)
     check_min_width(min_width, max_width)
     check_sort(sort)
+    check_reverse(reverse, sort)
+    check_header_case(header_case)
     check_compact(compact, min_width)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
@@ -62,6 +75,8 @@ def format_text(
                 max_width=max_width,
                 min_width=min_width,
                 sort=sort,
+                reverse=reverse,
+                header_case=header_case,
                 compact=compact,
             )
         except RowTooLongError as error:
@@ -180,6 +195,17 @@ def main(argv=None):
         "numbers when every cell in the column is one, else as text",
     )
     parser.add_argument(
+        "--reverse",
+        action="store_true",
+        help="with --sort, put the largest first instead of the smallest",
+    )
+    parser.add_argument(
+        "--header-case",
+        choices=HEADER_CASES,
+        help="rewrite every table's header cells in upper, lower or title "
+        "case; the other rows keep theirs",
+    )
+    parser.add_argument(
         "--align",
         type=_align,
         metavar="LIST",
@@ -192,6 +218,8 @@ def main(argv=None):
         parser.error("--write needs at least one FILE")
     if args.diff and not args.check:
         parser.error("--diff needs --check")
+    if args.reverse and args.sort is None:
+        parser.error("--reverse needs --sort")
     if (
         args.min_width is not None
         and args.max_width is not None
@@ -223,6 +251,8 @@ def main(argv=None):
                 max_width=args.max_width,
                 min_width=args.min_width,
                 sort=args.sort,
+                reverse=args.reverse,
+                header_case=args.header_case,
                 compact=args.compact,
             )
             if args.check:

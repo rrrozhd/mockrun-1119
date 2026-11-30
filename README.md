@@ -143,7 +143,7 @@ a thousands separator, they are ordered as text, character by character, so
 upper case comes before lower case. Rows whose cells are equal keep their
 order. A table with fewer than `N` columns is formatted but its rows are not
 reordered. `N` must be a positive whole number; anything else is wrong usage
-(exit code 2). It combines with `--align`, `--max-width` (the rows are ordered
+(exit code 2). It combines with `--reverse`, `--align`, `--max-width` (the rows are ordered
 by the whole cell, not the cut one), `--min-width`, `--check` (a table whose rows are out of
 order is not formatted) and `--write`. With `--sort 2`, this table
 
@@ -165,6 +165,60 @@ becomes
 | Fig        | 12000 |
 ```
 
+Sort the other way round, largest first:
+
+```sh
+python3 -m mdtable --sort 2 --reverse notes.md
+```
+
+`--reverse` goes with `--sort`; on its own it is wrong usage (exit code 2).
+The rows are compared exactly as `--sort` compares them, as numbers or as
+text, and written largest first. Rows whose cells are equal still keep their
+order, and the header and the alignment row stay on top. With
+`--sort 2 --reverse`, the table above becomes
+
+```markdown
+| Item       |   Qty |
+| ---------- | ----: |
+| Fig        | 12000 |
+| Apple      |    14 |
+| Watermelon |     2 |
+```
+
+Write every table's header in upper case:
+
+```sh
+python3 -m mdtable --header-case upper notes.md
+```
+
+`--header-case` takes `upper`, `lower` or `title` and rewrites the cells of
+each table's header row in that case. The alignment row and the body rows keep
+their text; their padding follows the header's new width when that changes
+(`straße` in upper case is `STRASSE`). `title` gives every word a capital
+first letter and makes its other letters small: a word is a run of letters
+and digits, an apostrophe inside it does not end it (`don't` becomes
+`Don't`), and anything else does (`unit-price` becomes `Unit-Price`). Any
+other value is wrong usage (exit code 2). The case is changed before
+`--max-width` cuts the cell, and it combines with `--align`, `--min-width`,
+`--sort`, `--check` (a table whose header is in another case is not
+formatted), `--diff` and `--write`. With `--header-case title`, this table
+
+```markdown
+| item NAME | unit-price |
+|---|--:|
+| fig | 0.40 |
+| apple | 1.20 |
+```
+
+becomes
+
+```markdown
+| Item Name | Unit-Price |
+| --------- | ---------: |
+| fig       |       0.40 |
+| apple     |       1.20 |
+```
+
 Write tables without padding:
 
 ```sh
@@ -176,10 +230,10 @@ with one space on either side, whatever the width of the other cells in its
 column, and the alignment row's cells are exactly `---`, `:--`, `--:` or
 `:-:`, as the column's alignment says. An empty cell is written as the two
 spaces between its pipes. It combines with `--align`, `--max-width`, `--sort`,
-`--check` (a padded table is then not formatted), `--diff` and `--write`.
-`--compact` and `--min-width` ask for opposite things, so giving both is wrong
-usage (exit code 2). Without `--compact` the output is padded as before. With
-`--compact`, this table
+`--reverse`, `--header-case`, `--check` (a padded table is then not
+formatted), `--diff` and `--write`. `--compact` and `--min-width` ask for
+opposite things, so giving both is wrong usage (exit code 2). Without
+`--compact` the output is padded as before. With `--compact`, this table
 
 ```markdown
 | Item       |  Qty  |
@@ -340,6 +394,10 @@ After:
 - `--max-width` cuts a cell's text without reading its Markdown, so a cut
   can fall inside a code span, link or emphasis and leave it unclosed. The
   cut text is gone: formatting the result again does not bring it back.
+- `--header-case` changes a header cell's text without reading its Markdown,
+  so it also changes the letters of a code span, a link's address or an HTML
+  entity in the header (`&amp;` in upper case is `&AMP;`). The case the
+  header had is gone: formatting the result again does not bring it back.
 - A table inside a block quote (lines starting with `>`) is left as it is,
   and `--check` does not report it.
 
