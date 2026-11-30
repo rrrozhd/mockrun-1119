@@ -368,6 +368,29 @@ become
 | Fig        | 12000 |            |
 ```
 
+Count the tables and how many of them formatting changes:
+
+```sh
+python3 -m mdtable --stats notes.md
+```
+
+`--stats` prints one more line to stderr when everything else is done: the
+number of tables found in the input and the number of them that formatting
+changed. A table is changed when any of its lines comes out different, so a
+table that is already formatted is found but not changed. What goes to stdout
+and the exit code are the same as without it. It works on its own, with
+`--check` (the tables that are not formatted are the changed ones) and with
+`--write` (the tables rewritten), and with several files the line gives the
+totals over all of them. The other options decide what counts as changed:
+with `--compact`, a padded table is changed. A file that fails (exit code 2)
+adds nothing to either number; the line is still printed, after the error.
+`--tabs` builds a new table instead of formatting the ones it finds, so
+giving both is wrong usage (exit code 2). For example:
+
+```text
+mdtable: 3 tables found, 1 changed
+```
+
 Format files in place:
 
 ```sh
