@@ -7,12 +7,23 @@ import sys
 import tempfile
 
 from . import __version__
-from .format import format_table
+from .format import format_table, parse_align
 from .tables import find_tables
 
 
-def format_text(text):
-    """Return text with every pipe table formatted and all else untouched."""
+def _align(value):
+    try:
+        return parse_align(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error))
+
+
+def format_text(text, align=None):
+    """Return text with every pipe table formatted and all else untouched.
+
+    align, if given, is a list of "left", "right" or "center" that sets the
+    alignment of every table's columns, from the first one on.
+    """
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -23,7 +34,7 @@ def format_text(text):
         # nested under a list item stays in it.
         header = bodies[start]
         indent = header[: len(header) - len(header.lstrip(" "))]
-        rows = format_table(bodies[start:end])
+        rows = format_table(bodies[start:end], align)
         bodies[start:end] = [indent + row for row in rows]
     return "".join(body + ending for body, ending in zip(bodies, endings))
 
@@ -66,6 +77,13 @@ def main(argv=None):
         action="store_true",
         help="rewrite each FILE in place and print the ones that changed",
     )
+    parser.add_argument(
+        "--align",
+        type=_align,
+        metavar="LIST",
+        help="set column alignment in every table: left, right or center, "
+        "one per column, separated by commas (e.g. left,right,center)",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
     if args.write and not args.files:
@@ -84,7 +102,7 @@ def main(argv=None):
                     data = handle.read()
             # Bytes in and out: text mode would rewrite line endings.
             text = data.decode("utf-8")
-            result = format_text(text)
+            result = format_text(text, args.align)
             if args.check:
                 if result != text:
                     print(f"mdtable: {name} is not formatted", file=sys.stderr)

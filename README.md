@@ -51,6 +51,37 @@ symlink's target is rewritten rather than the link. A file that has other hard
 links is reported and left alone, because a rename would leave its other names
 on the old contents.
 
+Set the alignment of the columns, in every table of the input:
+
+```sh
+python3 -m mdtable --align left,right,center notes.md
+```
+
+`--align` takes `left`, `right` or `center`, one per column from the first,
+separated by commas. It replaces those columns' alignment: the alignment row
+gets `:---`, `---:` or `:---:` and the cells are padded to match. Columns
+beyond the list keep the alignment the table already has, and entries beyond a
+table's last column are ignored. Any other value is a usage error. It combines
+with `--check` and `--write`. With `--align right,center`, this table
+
+```markdown
+| Item | Qty |
+|---|---|
+| Watermelon | 2 |
+| Fig | 12000 |
+```
+
+becomes
+
+```markdown
+|       Item |  Qty  |
+| ---------: | :---: |
+| Watermelon |   2   |
+|        Fig | 12000 |
+```
+
+Without `--align`, each table keeps the alignment of its own alignment row.
+
 More than one file needs `--check` or `--write`. A file that cannot be read is
 reported and skipped, and the others are still handled.
 
