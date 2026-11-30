@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+ELLIPSIS = "\u2026"
+
 
 def display_width(text: str) -> int:
     """Return how many columns text takes in a monospace terminal.
@@ -44,6 +46,35 @@ def _pad(cell: str, width: int, marker: str) -> str:
     return cell + " " * space
 
 
+def check_max_width(max_width):
+    """Raise ValueError unless max_width is None or a positive integer."""
+    if max_width is None:
+        return
+    if isinstance(max_width, bool) or not isinstance(max_width, int):
+        raise ValueError(f"max width must be a positive integer, not {max_width!r}")
+    if max_width < 1:
+        raise ValueError(f"max width must be a positive integer, not {max_width}")
+
+
+def truncate(cell: str, max_width: int) -> str:
+    """Return cell cut to at most max_width columns, ending in an ellipsis.
+
+    A cell that already fits is returned as it is.
+    """
+    if display_width(cell) <= max_width:
+        return cell
+    kept = ""
+    for char in cell:
+        if display_width(kept + char) > max_width - 1:
+            break
+        kept += char
+    kept = kept.rstrip(" \t")
+    # Half an escape pair would escape whatever comes next: drop the backslash.
+    if (len(kept) - len(kept.rstrip("\\"))) % 2:
+        kept = kept[:-1]
+    return kept + ELLIPSIS
+
+
 ALIGNMENTS = {"left": ":---", "right": "---:", "center": ":---:", "centre": ":---:"}
 
 
@@ -63,7 +94,7 @@ def parse_align(value: str) -> list[str]:
     return names
 
 
-def format_table(lines: list[str], align=None) -> list[str]:
+def format_table(lines: list[str], align=None, *, max_width=None) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
     align, if given, is a list of "left", "right" or "center", one per column
@@ -71,7 +102,11 @@ def format_table(lines: list[str], align=None) -> list[str]:
     list keep the alignment of the table's own delimiter row, and entries
     beyond the table's last column are ignored. An unknown name raises
     ValueError.
+
+    With max_width, a cell wider than that many columns is cut and ends in an
+    ellipsis, so that no cell is wider than max_width.
     """
+    check_max_width(max_width)
     rows = [_split_row(line) for line in lines]
     markers = rows[1]
     column_count = max(map(len, rows))
@@ -86,6 +121,8 @@ def format_table(lines: list[str], align=None) -> list[str]:
     data = [rows[0], *rows[2:]]
     for row in data:
         row.extend([""] * (column_count - len(row)))
+        if max_width is not None:
+            row[:] = [truncate(cell, max_width) for cell in row]
 
     for column, marker in enumerate(markers):
         left = ":" if marker.startswith(":") else ""

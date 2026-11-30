@@ -38,6 +38,36 @@ Print the version:
 python3 -m mdtable --version
 ```
 
+Cut long cells so that no cell is wider than 20 columns:
+
+```sh
+python3 -m mdtable --max-width 20 notes.md
+```
+
+`--max-width N` shortens every cell wider than `N` columns, header cells
+included, and ends it with an ellipsis (`…`), so the cut cell takes at most
+`N` columns. Width is counted as for padding, so a wide character is never
+split. Cells that fit are left alone, and without the option nothing is cut.
+`N` must be a positive whole number; anything else is wrong usage (exit code
+2). It works with `--check` and `--write` too. For example, with
+`--max-width 12`:
+
+```markdown
+| Name | Note |
+|---|---|
+| mdtable | lines up the columns of tables |
+| 東京タワー | 東京都港区芝公園にある |
+```
+
+becomes
+
+```markdown
+| Name       | Note         |
+| ---------- | ------------ |
+| mdtable    | lines up th… |
+| 東京タワー | 東京都港区…  |
+```
+
 Format files in place:
 
 ```sh
@@ -168,6 +198,9 @@ After:
   followed by an emoji variation selector) counts as one column, and an emoji sequence joined with zero-width joiners counts as
   each of its parts, so a terminal that draws these differently may not line
   them up.
+- `--max-width` cuts a cell's text without reading its Markdown, so a cut
+  can fall inside a code span, link or emphasis and leave it unclosed. The
+  cut text is gone: formatting the result again does not bring it back.
 - A table inside a block quote (lines starting with `>`) is left as it is,
   and `--check` does not report it.
 

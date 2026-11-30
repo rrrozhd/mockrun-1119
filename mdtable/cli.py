@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 from . import __version__
-from .format import format_table, parse_align
+from .format import check_max_width, format_table, parse_align
 from .tables import find_tables
 
 
@@ -18,12 +18,15 @@ def _align(value):
         raise argparse.ArgumentTypeError(str(error))
 
 
-def format_text(text, align=None):
+def format_text(text, align=None, *, max_width=None):
     """Return text with every pipe table formatted and all else untouched.
 
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
+
+    max_width, if given, is passed on to format_table for every table.
     """
+    check_max_width(max_width)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -34,7 +37,7 @@ def format_text(text, align=None):
         # nested under a list item stays in it.
         header = bodies[start]
         indent = header[: len(header) - len(header.lstrip(" "))]
-        rows = format_table(bodies[start:end], align)
+        rows = format_table(bodies[start:end], align, max_width=max_width)
         bodies[start:end] = [indent + row for row in rows]
     return "".join(body + ending for body, ending in zip(bodies, endings))
 
@@ -58,6 +61,18 @@ def _replace(path, data):
         raise
 
 
+def _max_width(value):
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise argparse.ArgumentTypeError(
+            f"must be a positive whole number, not {value!r}"
+        )
+    return number
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="mdtable",
@@ -76,6 +91,12 @@ def main(argv=None):
         "--write",
         action="store_true",
         help="rewrite each FILE in place and print the ones that changed",
+    )
+    parser.add_argument(
+        "--max-width",
+        type=_max_width,
+        metavar="N",
+        help="cut cells wider than N columns, ending them with an ellipsis",
     )
     parser.add_argument(
         "--align",
@@ -102,7 +123,7 @@ def main(argv=None):
                     data = handle.read()
             # Bytes in and out: text mode would rewrite line endings.
             text = data.decode("utf-8")
-            result = format_text(text, args.align)
+            result = format_text(text, args.align, max_width=args.max_width)
             if args.check:
                 if result != text:
                     print(f"mdtable: {name} is not formatted", file=sys.stderr)
