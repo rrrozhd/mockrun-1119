@@ -324,6 +324,13 @@ class CommandLineNoOuterPipesTest(unittest.TestCase):
         self.assertEqual(run("--check", stdin=result.stdout).returncode, 1)
         self.assertEqual(run(stdin=result.stdout).stdout, run(stdin=piped).stdout)
 
+    def test_with_strip(self):
+        piped = "|\u00a0|Qty|\n|-|-:|\n|\u00a0Fig\u00a0|12000\u3000|\n".encode()
+        result = run("--no-outer-pipes", "--strip", stdin=piped)
+        self.assertEqual(result.stdout, b"|     |   Qty\n| --- | ----:\n| Fig | 12000\n")
+        again = run("--check", "--no-outer-pipes", "--strip", stdin=result.stdout)
+        self.assertEqual(again.returncode, 0)
+
     def test_with_tabs(self):
         result = run("--tabs", "--no-outer-pipes", stdin=b"a\tb\nlong cell\t1\n")
         self.assertEqual(result.returncode, 0)

@@ -275,10 +275,9 @@ row of that table:
   with fewer cells than the header, or ends with a space of another kind.
 
 It combines with `--align`, `--max-width`, `--min-width`, `--compact`,
-`--sort`, `--reverse`, `--header-case`, `--tabs`, `--check` (a table with
-outer pipes it does not need is then not formatted), `--diff` and `--write`.
-With
-`--no-outer-pipes`, this table
+`--sort`, `--reverse`, `--header-case`, `--strip`, `--tabs`, `--check` (a
+table with outer pipes it does not need is then not formatted), `--diff` and
+`--write`. With `--no-outer-pipes`, this table
 
 ```markdown
 | Item | Qty |
@@ -294,6 +293,42 @@ Item       |   Qty
 ---------- | ----:
 Watermelon |     2
 Fig        | 12000
+```
+
+Remove every kind of white space from the ends of each cell:
+
+```sh
+python3 -m mdtable --strip notes.md
+```
+
+Spaces and tabs at either end of a cell are always dropped. `--strip` also
+drops the other kinds of white space there, such as a no-break space
+(U+00A0), a thin space or an ideographic space (U+3000), which otherwise
+count as part of the cell and widen its column. It is done before anything
+else, so the columns are as wide as the stripped cells, `--sort` orders them
+and `--max-width` cuts them. Spaces inside a cell are kept as they are, runs
+of them too, and so are characters that take no room, such as a zero-width
+space. It combines with `--align`, `--max-width`, `--min-width`, `--sort`,
+`--reverse`, `--header-case`, `--compact`, `--tabs`, `--check` (a table with
+such white space at a cell's end is then not formatted), `--diff` and
+`--write`. Without `--strip` the output is as before. With `--strip`, this
+table, whose `Fig` has a no-break space on either side and whose `12000` has
+an ideographic space after it,
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+|  Fig  | 12000　 |
+```
+
+becomes
+
+```markdown
+| Item       |   Qty |
+| ---------- | ----: |
+| Watermelon |     2 |
+| Fig        | 12000 |
 ```
 
 Turn tab-separated data into a table:
