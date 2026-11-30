@@ -7,12 +7,22 @@ import sys
 import tempfile
 
 from . import __version__
-from .format import check_max_width, format_table
+from .format import check_max_width, format_table, parse_align
 from .tables import find_tables
 
 
-def format_text(text, *, max_width=None):
+def _align(value):
+    try:
+        return parse_align(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error))
+
+
+def format_text(text, align=None, *, max_width=None):
     """Return text with every pipe table formatted and all else untouched.
+
+    align, if given, is a list of "left", "right" or "center" that sets the
+    alignment of every table's columns, from the first one on.
 
     max_width, if given, is passed on to format_table for every table.
     """
@@ -27,7 +37,7 @@ def format_text(text, *, max_width=None):
         # nested under a list item stays in it.
         header = bodies[start]
         indent = header[: len(header) - len(header.lstrip(" "))]
-        rows = format_table(bodies[start:end], max_width=max_width)
+        rows = format_table(bodies[start:end], align, max_width=max_width)
         bodies[start:end] = [indent + row for row in rows]
     return "".join(body + ending for body, ending in zip(bodies, endings))
 
@@ -88,6 +98,13 @@ def main(argv=None):
         metavar="N",
         help="cut cells wider than N columns, ending them with an ellipsis",
     )
+    parser.add_argument(
+        "--align",
+        type=_align,
+        metavar="LIST",
+        help="set column alignment in every table: left, right or center, "
+        "one per column, separated by commas (e.g. left,right,center)",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
     if args.write and not args.files:
@@ -106,7 +123,7 @@ def main(argv=None):
                     data = handle.read()
             # Bytes in and out: text mode would rewrite line endings.
             text = data.decode("utf-8")
-            result = format_text(text, max_width=args.max_width)
+            result = format_text(text, args.align, max_width=args.max_width)
             if args.check:
                 if result != text:
                     print(f"mdtable: {name} is not formatted", file=sys.stderr)

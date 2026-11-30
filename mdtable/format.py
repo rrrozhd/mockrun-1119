@@ -75,8 +75,33 @@ def truncate(cell: str, max_width: int) -> str:
     return kept + ELLIPSIS
 
 
-def format_table(lines: list[str], *, max_width=None) -> list[str]:
+ALIGNMENTS = {"left": ":---", "right": "---:", "center": ":---:", "centre": ":---:"}
+
+
+def parse_align(value: str) -> list[str]:
+    """Turn "left,right,center" into a list of alignments, one per column.
+
+    Raise ValueError, naming the bad entry, for anything that is not left,
+    right or center (centre is accepted too).
+    """
+    names = [name.strip().lower() for name in value.split(",")]
+    for name in names:
+        if name not in ALIGNMENTS:
+            raise ValueError(
+                f"invalid alignment {name!r}: use left, right or center, "
+                "separated by commas"
+            )
+    return names
+
+
+def format_table(lines: list[str], align=None, *, max_width=None) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
+
+    align, if given, is a list of "left", "right" or "center", one per column
+    from the first: it replaces those columns' alignment. Columns beyond the
+    list keep the alignment of the table's own delimiter row, and entries
+    beyond the table's last column are ignored. An unknown name raises
+    ValueError.
 
     With max_width, a cell wider than that many columns is cut and ends in an
     ellipsis, so that no cell is wider than max_width.
@@ -86,6 +111,13 @@ def format_table(lines: list[str], *, max_width=None) -> list[str]:
     markers = rows[1]
     column_count = max(map(len, rows))
     markers.extend(["---"] * (column_count - len(markers)))
+    for column, name in enumerate(align or []):
+        if name not in ALIGNMENTS:
+            raise ValueError(
+                f"invalid alignment {name!r}: use left, right or center"
+            )
+        if column < column_count:
+            markers[column] = ALIGNMENTS[name]
     data = [rows[0], *rows[2:]]
     for row in data:
         row.extend([""] * (column_count - len(row)))

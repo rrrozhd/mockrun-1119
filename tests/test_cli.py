@@ -275,6 +275,53 @@ class SeveralFilesTest(unittest.TestCase):
         self.assertEqual(self.read("other.md"), MESSY)
 
 
+class AlignOptionTest(unittest.TestCase):
+    def test_align_sets_every_table(self):
+        result = run("--align", "right,center", stdin=b"|a|b|\n|-|-|\n|long cell|wide cell|\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout,
+            b"|         a |     b     |\n"
+            b"| --------: | :-------: |\n"
+            b"| long cell | wide cell |\n",
+        )
+
+    def test_without_align_output_is_unchanged(self):
+        self.assertEqual(run(stdin=MESSY).stdout, TIDY)
+
+    def test_align_covers_only_the_columns_it_names(self):
+        result = run("--align", "left", stdin=MESSY)
+        self.assertEqual(
+            result.stdout,
+            b"# Title\n\n"
+            b"| a         |    b |\n"
+            b"| :-------- | ---: |\n"
+            b"| long cell |    1 |\n"
+            b"\nafter\n",
+        )
+
+    def test_invalid_align_is_a_usage_error(self):
+        for value in ("left,middle", "", "left,,right"):
+            with self.subTest(value=value):
+                result = run("--align", value, stdin=MESSY)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertIn(b"invalid alignment", result.stderr)
+                self.assertIn(b"left, right or center", result.stderr)
+
+    def test_check_with_align_compares_against_the_aligned_form(self):
+        self.assertEqual(run("--check", stdin=TIDY).returncode, 0)
+        self.assertEqual(run("--check", "--align", "right", stdin=TIDY).returncode, 1)
+        aligned = run("--align", "right", stdin=TIDY).stdout
+        self.assertEqual(run("--check", "--align", "right", stdin=aligned).returncode, 0)
+
+    def test_format_text_takes_align(self):
+        self.assertEqual(
+            format_text("|a|b|\n|-|-|\n|xxxx|yyyy|\n", align=["right", "left"]),
+            "|    a | b    |\n| ---: | :--- |\n| xxxx | yyyy |\n",
+        )
+
+
 class FormatTextTest(unittest.TestCase):
     def test_formatting_twice_changes_nothing(self):
         once = format_text(MESSY.decode())
