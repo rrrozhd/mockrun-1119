@@ -206,6 +206,7 @@ def format_table(
     reverse=False,
     header_case=None,
     compact=False,
+    strip=False,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -237,6 +238,11 @@ def format_table(
     ":-:" as the column's alignment says. Compact with min_width raises
     ValueError, since the two ask for opposite things.
 
+    With strip, every kind of white space is removed from both ends of each
+    cell, not only the spaces and tabs that are always removed: a no-break or
+    ideographic space, for one. This is done first, so sorting, max_width and
+    the column widths see the stripped cells. Spaces inside a cell are kept.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
@@ -247,6 +253,8 @@ def format_table(
     check_header_case(header_case)
     check_compact(compact, min_width)
     rows = [_split_row(line) for line in lines]
+    if strip:
+        rows = [[cell.strip() for cell in row] for row in rows]
     markers = rows[1]
     column_count = len(rows[0])
     for index, row in enumerate(rows):
