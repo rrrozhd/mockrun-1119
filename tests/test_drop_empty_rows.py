@@ -187,6 +187,19 @@ class FormatTextDropEmptyRowsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "^line 8: "):
             format_text(text, drop_empty_rows=True)
 
+    def test_with_columns_a_row_is_judged_by_all_its_cells(self):
+        # The second body row is empty in the column kept, but not in the input.
+        text = "x\r\n|a|b|\r\n|-|-|\r\n| | |\r\n| |2|\r\n|1| |\r\nend\n"
+        self.assertEqual(
+            format_text(text, drop_empty_rows=True, columns=[1]),
+            "x\r\n| a   |\r\n| --- |\r\n|     |\r\n| 1   |\r\nend\n",
+        )
+
+    def test_missing_column_line_number_counts_the_dropped_rows(self):
+        text = "|a|b|\n|-|-|\n| |\n| |\n\n|b|\n|-|\n|1|\n"
+        with self.assertRaisesRegex(ValueError, "^line 6: "):
+            format_text(text, drop_empty_rows=True, columns=[2])
+
     def test_stats_count_a_table_that_lost_rows(self):
         stats = [0, 0]
         format_text(

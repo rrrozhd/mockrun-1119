@@ -175,6 +175,57 @@ def parse_align(value: str) -> list[str]:
     return names
 
 
+def parse_columns(value: str) -> list[int]:
+    """Turn "1,3" into a list of 1-based column numbers, in the order given.
+
+    Raise ValueError, naming the bad entry, for anything that is not a
+    positive whole number, an empty entry or an empty list included.
+    """
+    columns = []
+    for entry in value.split(","):
+        entry = entry.strip()
+        if not (entry.isascii() and entry.isdigit()) or int(entry) < 1:
+            raise ValueError(
+                f"invalid column {entry!r}: use column numbers counted from 1, "
+                "separated by commas"
+            )
+        columns.append(int(entry))
+    return columns
+
+
+def check_columns(columns):
+    """Raise ValueError unless columns is None or a list of positive integers.
+
+    An empty list is refused: a table needs at least one column.
+    """
+    if columns is None:
+        return
+    if isinstance(columns, (str, bytes)) or not columns:
+        raise ValueError(
+            f"columns must be a list of positive integers, not {columns!r}"
+        )
+    for column in columns:
+        if isinstance(column, bool) or not isinstance(column, int) or column < 1:
+            raise ValueError(
+                f"column must be a positive integer, not {column!r}"
+            )
+
+
+class NoSuchColumnError(ValueError):
+    """A column was asked for that the table does not have.
+
+    column is the 1-based number asked for and columns the table's number of
+    columns.
+    """
+
+    def __init__(self, column: int, columns: int):
+        self.column = column
+        self.columns = columns
+        noun = "column" if columns == 1 else "columns"
+        self.detail = f"has only {columns} {noun}, so there is no column {column}"
+        super().__init__(f"the table {self.detail}")
+
+
 class RowTooLongError(ValueError):
     """A row has more cells than the table's header.
 
@@ -233,6 +284,7 @@ def format_table(
     outer_pipes=True,
     strip=False,
     drop_empty_rows=False,
+    columns=None,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -281,7 +333,17 @@ def format_table(
     With drop_empty_rows, a body row whose cells are all empty (see
     is_empty_row) is left out, so the result can have fewer lines than lines.
     The header and the delimiter row are always kept. A row with more cells
-    than the header is still refused, empty or not.
+    than the header is still refused, empty or not. A row is judged by all
+    its cells, before columns chooses among them.
+
+    With columns, a list of 1-based column numbers, the table is written
+    with only those columns, in the order the list gives them; a number given
+    twice gives its column twice. Each kept column brings its alignment with
+    it. This is done right after strip, so align, sort, max_width and the
+    rest see the table that is left: align's first entry and sort's 1 are the
+    first column kept. A number greater than the table's number of columns
+    raises NoSuchColumnError; an empty list, or an entry that is not a
+    positive integer, raises ValueError.
 
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
@@ -292,6 +354,7 @@ def format_table(
     check_reverse(reverse, sort)
     check_header_case(header_case)
     check_compact(compact, min_width)
+    check_columns(columns)
     rows = [_split_row(line) for line in lines]
     if strip:
         rows = [[cell.strip() for cell in row] for row in rows]
@@ -303,6 +366,15 @@ def format_table(
     if drop_empty_rows:
         rows[2:] = [row for row in rows[2:] if any(cell.strip() for cell in row)]
     markers.extend(["---"] * (column_count - len(markers)))
+    for row in rows[2:]:
+        row.extend([""] * (column_count - len(row)))
+    if columns is not None:
+        for column in columns:
+            if column > column_count:
+                raise NoSuchColumnError(column, column_count)
+        rows = [[row[column - 1] for column in columns] for row in rows]
+        markers = rows[1]
+        column_count = len(columns)
     for column, name in enumerate(align or []):
         if name not in ALIGNMENTS:
             raise ValueError(
@@ -310,8 +382,6 @@ def format_table(
             )
         if column < column_count:
             markers[column] = ALIGNMENTS[name]
-    for row in rows[2:]:
-        row.extend([""] * (column_count - len(row)))
     if sort is not None and sort <= column_count:
         rows[2:] = sort_rows(rows[2:], sort - 1, reverse)
     if header_case is not None:
