@@ -190,6 +190,21 @@ class RowTooLongError(ValueError):
         super().__init__(f"line {row + 1} of the table {self.detail}")
 
 
+_BLOCK_START = re.compile(
+    r"[-+*](\s|$)|#{1,6}(\s|$)|\d{1,9}[.)](\s|$)|[>]|[<]|`{3}|~{3}|\[[^\]]*\]:"
+)
+
+
+def _starts_block(cell: str) -> bool:
+    """Say whether a line starting with cell would open another Markdown block.
+
+    That is a list item, a heading, a block quote, a fenced code block, an
+    HTML block or a link reference definition: such a row needs its leading
+    pipe to stay a table row.
+    """
+    return bool(_BLOCK_START.match(cell))
+
+
 def check_compact(compact, min_width=None):
     """Raise ValueError when compact is asked for together with min_width."""
     if compact and min_width is not None:
@@ -206,6 +221,7 @@ def format_table(
     reverse=False,
     header_case=None,
     compact=False,
+    outer_pipes=True,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -236,6 +252,14 @@ def format_table(
     on either side, and the delimiter row's cells are "---", ":--", "--:" or
     ":-:" as the column's alignment says. Compact with min_width raises
     ValueError, since the two ask for opposite things.
+
+    With outer_pipes false, the rows are written without their leading and
+    trailing pipe, and without trailing spaces. A pipe is kept, on every row
+    of the table, where the table would read differently without it: the
+    leading one when the table has one column, when a row's first cell is
+    empty or would start with a space, or when it starts like another
+    Markdown block (see _starts_block); the trailing one when a row's last
+    cell is empty.
 
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
@@ -283,4 +307,16 @@ def format_table(
         for row in data:
             row[column] = _pad(row[column], width, marker)
 
-    return ["| " + " | ".join(row) + " |" for row in rows]
+    if outer_pipes:
+        return ["| " + " | ".join(row) + " |" for row in rows]
+    leading = (
+        column_count == 1
+        or any(row[0][:1] in ("", " ") for row in rows)
+        or any(_starts_block(row[0]) for row in data)
+    )
+    trailing = any(not row[-1].strip(" ") for row in data)
+    return [
+        (("| " if leading else "") + " | ".join(row) + (" |" if trailing else ""))
+        .rstrip(" ")
+        for row in rows
+    ]

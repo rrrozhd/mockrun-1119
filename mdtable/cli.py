@@ -40,14 +40,15 @@ def format_text(
     reverse=False,
     header_case=None,
     compact=False,
+    outer_pipes=True,
 ):
     """Return text with every pipe table formatted and all else untouched.
 
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width, min_width, sort, reverse, header_case and compact, if given,
-    are passed on to format_table for every table.
+    max_width, min_width, sort, reverse, header_case, compact and
+    outer_pipes, if given, are passed on to format_table for every table.
 
     A table row with more cells than its header raises ValueError, whose
     message gives the row's line number in text.
@@ -78,6 +79,7 @@ def format_text(
                 reverse=reverse,
                 header_case=header_case,
                 compact=compact,
+                outer_pipes=outer_pipes,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -188,6 +190,12 @@ def main(argv=None):
         "and ---, :--, --: or :-: in the alignment row",
     )
     parser.add_argument(
+        "--no-outer-pipes",
+        action="store_true",
+        help="write each row without its leading and trailing pipe, unless "
+        "the table needs them to stay the same table",
+    )
+    parser.add_argument(
         "--sort",
         type=_positive,
         metavar="N",
@@ -254,6 +262,7 @@ def main(argv=None):
                 reverse=args.reverse,
                 header_case=args.header_case,
                 compact=args.compact,
+                outer_pipes=not args.no_outer_pipes,
             )
             if args.check:
                 if result != text:

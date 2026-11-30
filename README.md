@@ -251,6 +251,49 @@ becomes
 | Fig | 12000 |
 ```
 
+Write tables without the pipes at the ends of their rows:
+
+```sh
+python3 -m mdtable --no-outer-pipes notes.md
+```
+
+`--no-outer-pipes` writes every row of every table, the header and the
+alignment row included, without its leading and trailing pipe and without
+spaces at its end. The result is still a table, and formatting it again with
+the option changes nothing; without the option it gets its pipes back. A pipe
+stays where the table would not read the same without it, and then on every
+row of that table:
+
+- the leading pipe, when the table has only one column (a row needs at least
+  one pipe), when a row's first cell is empty, when the first column is
+  padded on the left (a right-aligned or centred first column whose cells
+  differ in width), or when a first cell starts like another Markdown block
+  (a list item such as `- x` or `1. x`, a `#` heading, a `>` quote, a code
+  fence, an HTML tag or a link definition);
+- the trailing pipe, when a row's last cell is empty, which includes a row
+  with fewer cells than the header.
+
+It combines with `--align`, `--max-width`, `--min-width`, `--compact`,
+`--sort`, `--reverse`, `--header-case`, `--check` (a table with outer pipes it
+does not need is then not formatted), `--diff` and `--write`. With
+`--no-outer-pipes`, this table
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| Fig | 12000 |
+```
+
+becomes
+
+```markdown
+Item       |   Qty
+---------- | ----:
+Watermelon |     2
+Fig        | 12000
+```
+
 Format files in place:
 
 ```sh
