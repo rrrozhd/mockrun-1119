@@ -2,7 +2,7 @@
 
 import re
 
-from .format import format_table
+from .format import NoSuchColumnError, format_table
 
 # A pipe, with the backslashes right before it: all of them must be doubled,
 # or the last would escape the backslash that escapes the pipe.
@@ -34,10 +34,13 @@ def tsv_to_table(text: str, align=None, **options) -> str:
 
     A row with fewer cells than the header gains empty ones; a row with more
     raises ValueError, whose message gives the row's line number in text.
+    So does a columns option that asks for a column the header does not have,
+    with the header's line number.
     """
     if text.startswith("\ufeff"):
         text = text[1:]
     ending = None
+    header_line = None
     rows = []
     for number, line in enumerate(text.split("\n"), start=1):
         body = line[:-1] if line.endswith("\r") else line
@@ -45,6 +48,7 @@ def tsv_to_table(text: str, align=None, **options) -> str:
             continue
         if ending is None:
             ending = line[len(body):] + "\n"
+            header_line = number
         cells = [escape_cell(cell) for cell in body.split("\t")]
         if rows and len(cells) > len(rows[0]):
             raise ValueError(
@@ -56,4 +60,8 @@ def tsv_to_table(text: str, align=None, **options) -> str:
         return ""
     rows.insert(1, ["---"] * len(rows[0]))
     lines = ["| " + " | ".join(row) + " |" for row in rows]
-    return "".join(row + ending for row in format_table(lines, align, **options))
+    try:
+        table = format_table(lines, align, **options)
+    except NoSuchColumnError as error:
+        raise ValueError(f"line {header_line}: table {error.detail}") from None
+    return "".join(row + ending for row in table)

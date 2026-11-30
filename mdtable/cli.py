@@ -10,7 +10,9 @@ import tempfile
 from . import __version__
 from .format import (
     HEADER_CASES,
+    NoSuchColumnError,
     RowTooLongError,
+    check_columns,
     check_compact,
     check_header_case,
     check_max_width,
@@ -19,6 +21,7 @@ from .format import (
     check_sort,
     format_table,
     parse_align,
+    parse_columns,
 )
 from .tables import find_tables
 from .tsv import tsv_to_table
@@ -27,6 +30,13 @@ from .tsv import tsv_to_table
 def _align(value):
     try:
         return parse_align(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error))
+
+
+def _columns(value):
+    try:
+        return parse_columns(value)
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error))
 
@@ -43,6 +53,7 @@ def format_text(
     compact=False,
     outer_pipes=True,
     strip=False,
+    columns=None,
     stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
@@ -50,15 +61,17 @@ def format_text(
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width, min_width, sort, reverse, header_case, compact, outer_pipes
-    and strip, if given, are passed on to format_table for every table.
+    max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
+    strip and columns, if given, are passed on to format_table for every
+    table.
 
     stats, if given, is a list of two numbers: the number of tables found in
     text is added to the first and the number of those whose lines formatting
     changed to the second. It is left as it was when ValueError is raised.
 
     A table row with more cells than its header raises ValueError, whose
-    message gives the row's line number in text.
+    message gives the row's line number in text. So does a table with fewer
+    columns than columns asks for, with the line number of its header.
     """
     check_max_width(max_width)
     check_min_width(min_width, max_width)
@@ -66,6 +79,7 @@ def format_text(
     check_reverse(reverse, sort)
     check_header_case(header_case)
     check_compact(compact, min_width)
+    check_columns(columns)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -89,11 +103,14 @@ def format_text(
                 compact=compact,
                 outer_pipes=outer_pipes,
                 strip=strip,
+                columns=columns,
             )
         except RowTooLongError as error:
             raise ValueError(
                 f"line {start + error.row + 1}: table row {error.detail}"
             ) from None
+        except NoSuchColumnError as error:
+            raise ValueError(f"line {start + 1}: table {error.detail}") from None
         rows = [indent + row for row in rows]
         found += 1
         changed += rows != bodies[start:end]
@@ -261,6 +278,13 @@ def main(argv=None):
         "one per column, separated by commas (e.g. left,right,center)",
     )
     parser.add_argument(
+        "--columns",
+        type=_columns,
+        metavar="LIST",
+        help="keep only these columns of every table, in the order given: "
+        "column numbers counted from 1, separated by commas (e.g. 1,3)",
+    )
+    parser.add_argument(
         "--tabs",
         action="store_true",
         help="read tab-separated lines instead of Markdown and print them "
@@ -336,6 +360,7 @@ def main(argv=None):
                 compact=args.compact,
                 outer_pipes=not args.no_outer_pipes,
                 strip=args.strip,
+                columns=args.columns,
             )
             if args.end_of_line is not None:
                 result = set_line_endings(result, args.end_of_line)
@@ -365,7 +390,8 @@ def main(argv=None):
             print(f"mdtable: {name}: not valid UTF-8", file=sys.stderr)
             status = 2
         except ValueError as error:
-            # A row longer than its table's header: nothing is written.
+            # A row longer than its table's header, or a table without a
+            # column that --columns asks for: nothing is written.
             print(f"mdtable: {name}: {error}", file=sys.stderr)
             status = 2
         except OSError as error:
