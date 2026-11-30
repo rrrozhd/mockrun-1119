@@ -1,6 +1,6 @@
 import unittest
 
-from mdtable.format import display_width, format_table
+from mdtable.format import display_width, format_table, parse_align
 
 
 class FormatTableTests(unittest.TestCase):
@@ -17,6 +17,53 @@ class FormatTableTests(unittest.TestCase):
              "| :----- | -----: | :---: | --- |",
              "| longer | 123456 |  ab   | 界  |"],
         )
+
+    def test_align_sets_markers_and_padding(self):
+        source = ["L|R|C", "---|---|---", "longer|123456|ab"]
+        expected = ["| L      |      R |   C   |",
+                    "| :----- | -----: | :---: |",
+                    "| longer | 123456 |  ab   |"]
+        result = format_table(source, align=["left", "right", "center"])
+        self.assertEqual(result, expected)
+        self.assertEqual(format_table(result), expected)
+
+    def test_align_replaces_existing_alignment(self):
+        self.assertEqual(
+            format_table(["a|b", "--:|:-:", "xxxxx|yyyyy"], align=["center", "left"]),
+            ["|   a   | b     |", "| :---: | :---- |", "| xxxxx | yyyyy |"],
+        )
+
+    def test_align_shorter_than_table_keeps_the_other_columns(self):
+        self.assertEqual(
+            format_table(["a|b|c", "-|:-:|-", "xxxx|yyyyy|zzzz"], align=["right"]),
+            ["|    a |   b   | c    |", "| ---: | :---: | ---- |",
+             "| xxxx | yyyyy | zzzz |"],
+        )
+
+    def test_align_longer_than_table_ignores_the_extra_entries(self):
+        self.assertEqual(
+            format_table(["a", "-", "xxxx"], align=["right", "center", "left"]),
+            ["|    a |", "| ---: |", "| xxxx |"],
+        )
+
+    def test_no_align_keeps_the_table_alignment(self):
+        source = ["a|b", ":-|-:", "xxxx|yyyy"]
+        self.assertEqual(format_table(source, align=None), format_table(source))
+        self.assertEqual(format_table(source, align=[]), format_table(source))
+
+    def test_invalid_align_raises(self):
+        for align in (["middle"], ["left", ""], ["right", "justify", "left"]):
+            with self.subTest(align=align):
+                with self.assertRaisesRegex(ValueError, "invalid alignment"):
+                    format_table(["a", "-", "x"], align=align)
+
+    def test_parse_align(self):
+        self.assertEqual(parse_align("left,right,center"), ["left", "right", "center"])
+        self.assertEqual(parse_align(" Left , CENTRE "), ["left", "centre"])
+        for value in ("", "left,,right", "left,middle", "l"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "use left, right or center"):
+                    parse_align(value)
 
     def test_wide_characters_count_two_columns(self):
         self.check_table(
