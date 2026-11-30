@@ -57,6 +57,7 @@ def format_text(
     drop_empty_rows=False,
     columns=None,
     number_rows=False,
+    transpose=False,
     stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
@@ -65,10 +66,12 @@ def format_text(
     alignment of every table's columns, from the first one on.
 
     max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
-    strip, drop_empty_rows, columns and number_rows, if given, are passed on
-    to format_table for every table. A body row that drop_empty_rows leaves out
-    goes with its line ending, so the lines around the table stay where they
-    were.
+    strip, drop_empty_rows, columns, number_rows and transpose, if given, are
+    passed on to format_table for every table. A body row that drop_empty_rows
+    leaves out goes with its line ending, so the lines around the table stay
+    where they were. A transposed table can have more or fewer lines than it
+    had: its lines end as its header line did, but for the last, which ends
+    as the table's last line did.
 
     stats, if given, is a list of two numbers: the number of tables found in
     text is added to the first and the number of those whose lines formatting
@@ -113,6 +116,7 @@ def format_text(
                 drop_empty_rows=drop_empty_rows,
                 columns=columns,
                 number_rows=number_rows,
+                transpose=transpose,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -123,7 +127,15 @@ def format_text(
         rows = [indent + row for row in rows]
         found += 1
         changed += rows != bodies[start:end]
-        if len(rows) < end - start:
+        if transpose:
+            # The lines are not the ones the table had: each ends as the
+            # header did, and the last as the table's last line did, so a
+            # file's last line keeps its ending.
+            endings[start:end] = [endings[start]] * (len(rows) - 1) + [
+                endings[end - 1]
+            ]
+            removed += end - start - len(rows)
+        elif len(rows) < end - start:
             # Rows were dropped: their endings go too, but the table's last
             # line ends as it did, so a file's last line keeps its ending.
             kept = [
@@ -317,6 +329,12 @@ def main(argv=None):
         "its body rows from 1",
     )
     parser.add_argument(
+        "--transpose",
+        action="store_true",
+        help="swap the rows and columns of every table: the header row "
+        "becomes the first column and the first column the header row",
+    )
+    parser.add_argument(
         "--tabs",
         action="store_true",
         help="read tab-separated lines instead of Markdown and print them "
@@ -395,6 +413,7 @@ def main(argv=None):
                 drop_empty_rows=args.drop_empty_rows,
                 columns=args.columns,
                 number_rows=args.number_rows,
+                transpose=args.transpose,
             )
             if args.end_of_line is not None:
                 result = set_line_endings(result, args.end_of_line)
