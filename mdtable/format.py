@@ -135,6 +135,28 @@ def check_reverse(reverse, sort):
         raise ValueError("reverse needs a sort column")
 
 
+def check_sort_desc(sort_desc, sort=None, reverse=False):
+    """Raise ValueError unless sort_desc is None or a positive integer.
+
+    It cannot be given together with sort or reverse either: it stands for
+    the two of them.
+    """
+    if sort_desc is None:
+        return
+    if (
+        isinstance(sort_desc, bool)
+        or not isinstance(sort_desc, int)
+        or sort_desc < 1
+    ):
+        raise ValueError(
+            f"sort desc column must be a positive integer, not {sort_desc!r}"
+        )
+    if sort is not None:
+        raise ValueError("sort desc cannot be combined with sort")
+    if reverse:
+        raise ValueError("sort desc cannot be combined with reverse")
+
+
 def sort_rows(
     rows: list[list[str]], column: int, reverse: bool = False
 ) -> list[list[str]]:
@@ -313,6 +335,7 @@ def format_table(
     number_rows=False,
     transpose=False,
     truncate=None,
+    sort_desc=None,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -334,6 +357,11 @@ def format_table(
     max_width cuts them. A table with fewer columns than sort keeps its rows
     in their order. With reverse as well, the order is largest first; reverse
     without sort raises ValueError.
+
+    With sort_desc, a 1-based column number, the body rows are ordered by
+    that column largest first: it is sort with reverse, under one name, and
+    all said of them holds for it. With sort or reverse as well it raises
+    ValueError, and so does anything but a positive integer.
 
     With header_case, "upper", "lower" or "title", the header's cells are
     rewritten in that case as change_case does, before max_width cuts them.
@@ -407,6 +435,9 @@ def format_table(
     check_min_width(min_width, max_width)
     check_sort(sort)
     check_reverse(reverse, sort)
+    check_sort_desc(sort_desc, sort, reverse)
+    if sort_desc is not None:
+        sort, reverse = sort_desc, True
     check_header_case(header_case)
     check_compact(compact, min_width)
     check_columns(columns)

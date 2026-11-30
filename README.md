@@ -197,6 +197,44 @@ order, and the header and the alignment row stay on top. With
 | Watermelon |     2 |
 ```
 
+Sort the rows of every table by its second column, largest first, with one
+option:
+
+```sh
+python3 -m mdtable --sort-desc 2 notes.md
+```
+
+`--sort-desc N` orders each table's body rows by their cell in column `N`,
+counted from 1, largest first: it does what `--sort N --reverse` does. The
+header and the alignment row stay on top. When every body cell in that column
+is a number, the rows are ordered by value; otherwise they are ordered as
+text, character by character, as `--sort` tells them apart. Rows whose cells
+are equal keep their order, and a table with fewer than `N` columns is
+formatted but its rows are not reordered. `N` must be a positive whole
+number, and `--sort-desc` stands for `--sort` and `--reverse`, so giving it
+with either of them is wrong usage (exit code 2). It combines with the other
+options as `--sort` does, `--tabs`, `--check` (a table whose rows are out of
+order is not formatted), `--diff` and `--write` among them. With
+`--sort-desc 2`, this table
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| Fig | 12000 |
+| Apple | 14 |
+```
+
+becomes
+
+```markdown
+| Item       |   Qty |
+| ---------- | ----: |
+| Fig        | 12000 |
+| Apple      |    14 |
+| Watermelon |     2 |
+```
+
 Write every table's header in upper case:
 
 ```sh
