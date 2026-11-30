@@ -7,7 +7,13 @@ import sys
 import tempfile
 
 from . import __version__
-from .format import RowTooLongError, check_max_width, format_table, parse_align
+from .format import (
+    RowTooLongError,
+    check_max_width,
+    check_sort,
+    format_table,
+    parse_align,
+)
 from .tables import find_tables
 
 
@@ -18,18 +24,20 @@ def _align(value):
         raise argparse.ArgumentTypeError(str(error))
 
 
-def format_text(text, align=None, *, max_width=None):
+def format_text(text, align=None, *, max_width=None, sort=None):
     """Return text with every pipe table formatted and all else untouched.
 
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width, if given, is passed on to format_table for every table.
+    max_width and sort, if given, are passed on to format_table for every
+    table.
 
     A table row with more cells than its header raises ValueError, whose
     message gives the row's line number in text.
     """
     check_max_width(max_width)
+    check_sort(sort)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -41,7 +49,9 @@ def format_text(text, align=None, *, max_width=None):
         header = bodies[start]
         indent = header[: len(header) - len(header.lstrip(" "))]
         try:
-            rows = format_table(bodies[start:end], align, max_width=max_width)
+            rows = format_table(
+                bodies[start:end], align, max_width=max_width, sort=sort
+            )
         except RowTooLongError as error:
             raise ValueError(
                 f"line {start + error.row + 1}: table row {error.detail}"
@@ -69,7 +79,7 @@ def _replace(path, data):
         raise
 
 
-def _max_width(value):
+def _positive(value):
     try:
         number = int(value)
     except ValueError:
@@ -102,9 +112,16 @@ def main(argv=None):
     )
     parser.add_argument(
         "--max-width",
-        type=_max_width,
+        type=_positive,
         metavar="N",
         help="cut cells wider than N columns, ending them with an ellipsis",
+    )
+    parser.add_argument(
+        "--sort",
+        type=_positive,
+        metavar="N",
+        help="sort every table's body rows by column N, counted from 1: as "
+        "numbers when every cell in the column is one, else as text",
     )
     parser.add_argument(
         "--align",
@@ -131,7 +148,9 @@ def main(argv=None):
                     data = handle.read()
             # Bytes in and out: text mode would rewrite line endings.
             text = data.decode("utf-8")
-            result = format_text(text, args.align, max_width=args.max_width)
+            result = format_text(
+                text, args.align, max_width=args.max_width, sort=args.sort
+            )
             if args.check:
                 if result != text:
                     print(f"mdtable: {name} is not formatted", file=sys.stderr)
