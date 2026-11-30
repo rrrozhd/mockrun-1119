@@ -326,6 +326,12 @@ def main(argv=None):
         "case; the other rows keep theirs",
     )
     parser.add_argument(
+        "--upper-header",
+        action="store_true",
+        help="rewrite every table's header cells in upper case: the same as "
+        "--header-case upper, and it wins over another --header-case",
+    )
+    parser.add_argument(
         "--align",
         type=_align,
         metavar="LIST",
@@ -378,6 +384,8 @@ def main(argv=None):
     )
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
+    if args.upper_header:
+        args.header_case = "upper"
     if args.tabs and (args.check or args.write):
         parser.error("--tabs cannot be combined with --check or --write")
     if args.tabs and args.stats:
