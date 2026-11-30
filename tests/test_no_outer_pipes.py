@@ -84,6 +84,52 @@ class FormatTableNoOuterPipesTest(unittest.TestCase):
         self.assertEqual(rows, ["|     | b   |     |", "| --- | --- | --- |", "| 1   | 2   | 3   |"])
         self.assertStable(rows)
 
+    def assertReadsBack(self, lines, **options):
+        """The bare form is one stable table that gets its pipes back."""
+        rows = bare(lines, **options)
+        self.assertStable(rows, **options)
+        self.assertEqual(
+            format_table(list(rows), **options), format_table(list(lines), **options)
+        )
+        return rows
+
+    def test_first_cell_of_other_whitespace_keeps_leading_pipes(self):
+        for space in (" ", "　", " ", "\x0b"):
+            for lines in (
+                [f"|{space}|Qty|", "|-|-:|", "|Fig|12000|"],
+                ["|Item|Qty|", "|-|-:|", f"|{space}|12000|"],
+                [f"|{space}x|Qty|", "|-|-:|", "|Fig|12000|"],
+            ):
+                with self.subTest(space=space, lines=lines):
+                    rows = self.assertReadsBack(lines)
+                    self.assertTrue(all(row.startswith("| ") for row in rows))
+                    self.assertFalse(any(row.endswith("|") for row in rows))
+
+    def test_last_cell_of_other_whitespace_keeps_trailing_pipes(self):
+        for space in (" ", "　", " ", "\x0b"):
+            for lines in (
+                [f"|a|{space}|", "|-|-|", "|Fig|12000|"],
+                ["|a|b|", "|-|-|", f"|Fig|{space}|"],
+                [f"|a|b{space}|", "|-|-|", "|Fig|12000|"],
+            ):
+                with self.subTest(space=space, lines=lines):
+                    rows = self.assertReadsBack(lines)
+                    self.assertTrue(all(row.endswith(" |") for row in rows))
+                    self.assertFalse(any(row.startswith("|") for row in rows))
+
+    def test_other_whitespace_cells_with_compact_and_align(self):
+        lines = ["| |Qty| |", "|-|-:|-|", "|Fig|12000|x|"]
+        for options in ({"compact": True}, {"align": ["center", "left", "right"]}):
+            with self.subTest(options=options):
+                rows = self.assertReadsBack(lines, **options)
+                self.assertTrue(all(row.startswith("| ") for row in rows))
+                self.assertTrue(all(row.endswith(" |") for row in rows))
+
+    def test_whitespace_inside_a_cell_needs_no_pipe(self):
+        rows = bare(["|a b|c d|", "|-|-|", "|x|y|"])
+        self.assertEqual(rows, ["a b | c d", "--- | ---", "x   | y"])
+        self.assertStable(rows)
+
     def test_first_column_padded_on_the_left_keeps_leading_pipes(self):
         rows = bare(["|n|b|", "|-:|-|", "|12345678|x|"])
         self.assertEqual(rows, ["|        n | b", "| -------: | ---", "| 12345678 | x"])
@@ -265,6 +311,23 @@ class CommandLineNoOuterPipesTest(unittest.TestCase):
         result = run("--no-outer-pipes", stdin=b"|a|\n|-|\n|x|\n")
         self.assertEqual(result.stdout, b"| a\n| ---\n| x\n")
         self.assertEqual(run("--check", "--no-outer-pipes", stdin=result.stdout).returncode, 0)
+
+    def test_non_breaking_space_header_cell(self):
+        piped = "| |Qty|\n|-|-:|\n|Fig|12000|\n".encode()
+        result = run("--no-outer-pipes", stdin=piped)
+        self.assertEqual(
+            result.stdout,
+            "|     |   Qty\n| --- | ----:\n| Fig | 12000\n".encode(),
+        )
+        self.assertEqual(run("--no-outer-pipes", stdin=result.stdout).stdout, result.stdout)
+        self.assertEqual(run("--check", "--no-outer-pipes", stdin=result.stdout).returncode, 0)
+        self.assertEqual(run("--check", stdin=result.stdout).returncode, 1)
+        self.assertEqual(run(stdin=result.stdout).stdout, run(stdin=piped).stdout)
+
+    def test_with_tabs(self):
+        result = run("--tabs", "--no-outer-pipes", stdin=b"a\tb\nlong cell\t1\n")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"a         | b\n--------- | ---\nlong cell | 1\n")
 
     def test_help_names_the_option(self):
         self.assertIn(b"--no-outer-pipes", run("--help").stdout)

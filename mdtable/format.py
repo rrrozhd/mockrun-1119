@@ -257,9 +257,10 @@ def format_table(
     trailing pipe, and without trailing spaces. A pipe is kept, on every row
     of the table, where the table would read differently without it: the
     leading one when the table has one column, when a row's first cell is
-    empty or would start with a space, or when it starts like another
-    Markdown block (see _starts_block); the trailing one when a row's last
-    cell is empty.
+    empty or would start with whitespace of any kind (a non-breaking space,
+    say), or when it starts like another Markdown block (see _starts_block);
+    the trailing one when a row's last cell is empty or ends with whitespace
+    other than its padding.
 
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
@@ -309,12 +310,14 @@ def format_table(
 
     if outer_pipes:
         return ["| " + " | ".join(row) + " |" for row in rows]
+    # Whitespace of any kind, such as a non-breaking space, counts: a reader
+    # that strips the line would take it for the space outside the table.
     leading = (
         column_count == 1
-        or any(row[0][:1] in ("", " ") for row in rows)
+        or any(row[0][:1] == "" or row[0][:1].isspace() for row in rows)
         or any(_starts_block(row[0]) for row in data)
     )
-    trailing = any(not row[-1].strip(" ") for row in data)
+    trailing = any(row[-1].rstrip(" ")[-1:].strip() == "" for row in data)
     return [
         (("| " if leading else "") + " | ".join(row) + (" |" if trailing else ""))
         .rstrip(" ")
