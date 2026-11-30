@@ -391,6 +391,42 @@ becomes
 | Fig        | 12000 |
 ```
 
+Remove the backticks around inline code in the cells:
+
+```sh
+python3 -m mdtable --strip-code notes.md
+```
+
+`--strip-code` removes the backticks that mark inline code in the cells of
+every table, header and body alike, and keeps the code's text: `` `foo` ``
+becomes `foo`. A span marked by longer runs of backticks loses them the same
+way, with the one space Markdown ignores at each end of such a span, so
+``` `` a`b `` ``` becomes ``a`b``. Backticks that close no span, or that a
+backslash escapes, are kept, and so is the text outside the spans. It is done
+before anything else, `--strip` included, so the columns are as wide as the
+cells without their backticks, and `--sort`, `--max-width` and `--truncate`
+see those cells. It takes no value and combines with the other options,
+among them `--tabs`, `--check` (a table with inline code in a cell is then
+not formatted), `--diff` and `--write`. Text outside the tables is untouched,
+and without `--strip-code` the output is as before. With `--strip-code`, this
+table
+
+```markdown
+| `name` | Use |
+|---|---|
+| `--check` | exit `1` if not formatted |
+| plain | no code here |
+```
+
+becomes
+
+```markdown
+| name    | Use                     |
+| ------- | ----------------------- |
+| --check | exit 1 if not formatted |
+| plain   | no code here            |
+```
+
 Leave out the rows that hold nothing:
 
 ```sh
@@ -823,6 +859,10 @@ After:
   so it also changes the letters of a code span, a link's address or an HTML
   entity in the header (`&amp;` in upper case is `&AMP;`). The case the
   header had is gone: formatting the result again does not bring it back.
+- `--strip-code` leaves the code's text as it was, so what was literal inside
+  the backticks is read as Markdown afterwards: `` `*a*` `` becomes `*a*`,
+  which is emphasis. The backticks are gone: formatting the result again
+  does not bring them back.
 - `--columns` removes the other columns for good: formatting the result
   again does not bring them back, and running it twice with the same list
   takes the columns of what the first run left.

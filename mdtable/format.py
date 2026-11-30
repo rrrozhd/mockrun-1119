@@ -303,13 +303,64 @@ def _starts_block(cell: str) -> bool:
     return bool(_BLOCK_START.match(cell))
 
 
-def is_empty_row(line: str) -> bool:
+_TICKS = re.compile(r"`+")
+# A backslash escapes the character after it, a backtick included: such a
+# backtick opens no code span.
+_ESCAPE_OR_TICKS = re.compile(r"\\.|`+")
+
+
+def strip_code(cell: str) -> str:
+    """Return cell without the backticks around its inline code spans.
+
+    A code span starts at a run of backticks and ends at the next run of the
+    same length; its text is kept and the two runs go. As Markdown does when
+    it reads a span, one space is dropped from each end of a text that has
+    one at both ends and is not all spaces, so "`` a`b ``" gives "a`b".
+    Backticks that close nothing, or that a backslash escapes, are kept, and
+    so is everything outside the spans.
+    """
+    pieces = []
+    position = 0
+    while True:
+        opener = None
+        for token in _ESCAPE_OR_TICKS.finditer(cell, position):
+            if token[0][0] == "`":
+                opener = token
+                break
+        if opener is None:
+            break
+        closer = None
+        for run in _TICKS.finditer(cell, opener.end()):
+            if len(run[0]) == len(opener[0]):
+                closer = run
+                break
+        if closer is None:
+            pieces.append(cell[position:opener.end()])
+            position = opener.end()
+            continue
+        code = cell[opener.end():closer.start()]
+        if code[:1] == " " == code[-1:] and code.strip(" "):
+            code = code[1:-1]
+        pieces.append(cell[position:opener.start()] + code)
+        position = closer.end()
+    pieces.append(cell[position:])
+    return "".join(pieces)
+
+
+def is_empty_row(line: str, *, strip_code: bool = False) -> bool:
     """Say whether every cell of the table row line is empty.
 
     A cell is empty when it holds nothing or only white space of any kind. A
-    line with no cell at all counts as empty too.
+    line with no cell at all counts as empty too. With strip_code, a cell is
+    judged by what is left of it without its code spans' backticks.
     """
-    return not any(cell.strip() for cell in _split_row(line))
+    cells = _split_row(line)
+    if strip_code:
+        cells = [_strip_code(cell) for cell in cells]
+    return not any(cell.strip() for cell in cells)
+
+
+_strip_code = strip_code  # format_table has an option called strip_code
 
 
 def check_compact(compact, min_width=None):
@@ -336,6 +387,7 @@ def format_table(
     transpose=False,
     truncate=None,
     sort_desc=None,
+    strip_code=False,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -383,7 +435,8 @@ def format_table(
 
     With strip, every kind of white space is removed from both ends of each
     cell, not only the spaces and tabs that are always removed: a no-break or
-    ideographic space, for one. This is done first, so sorting, max_width and
+    ideographic space, for one. This is done first (only strip_code is done
+    before it), so sorting, max_width and
     the column widths see the stripped cells. Spaces inside a cell are kept.
 
     With drop_empty_rows, a body row whose cells are all empty (see
@@ -427,6 +480,12 @@ def format_table(
     cells, and before number_rows, whose column it leaves alone. Anything
     but a positive integer raises ValueError.
 
+    With strip_code, the backticks around the inline code spans of the
+    header's and the body's cells are removed and the code's text kept, as
+    strip_code does; spaces and tabs this leaves at a cell's ends go too.
+    This is done before anything else, strip included, so every other option
+    and the column widths see the cells without those backticks.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
@@ -442,6 +501,9 @@ def format_table(
     check_compact(compact, min_width)
     check_columns(columns)
     rows = [_split_row(line) for line in lines]
+    if strip_code:
+        for row in (rows[0], *rows[2:]):
+            row[:] = [_strip_code(cell).strip(" \t") for cell in row]
     if strip:
         rows = [[cell.strip() for cell in row] for row in rows]
     markers = rows[1]

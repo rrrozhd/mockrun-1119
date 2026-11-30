@@ -62,6 +62,7 @@ def format_text(
     transpose=False,
     truncate=None,
     sort_desc=None,
+    strip_code=False,
     stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
@@ -70,9 +71,9 @@ def format_text(
     alignment of every table's columns, from the first one on.
 
     max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
-    strip, drop_empty_rows, columns, number_rows, transpose, truncate and
-    sort_desc, if given, are passed on to format_table for every table. A body
-    row that drop_empty_rows
+    strip, drop_empty_rows, columns, number_rows, transpose, truncate,
+    sort_desc and strip_code, if given, are passed on to format_table for
+    every table. A body row that drop_empty_rows
     leaves out goes with its line ending, so the lines around the table stay
     where they were. A transposed table can have more or fewer lines than it
     had: its lines end as its header line did, but for the last, which ends
@@ -126,6 +127,7 @@ def format_text(
                 transpose=transpose,
                 truncate=truncate,
                 sort_desc=sort_desc,
+                strip_code=strip_code,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -150,7 +152,8 @@ def format_text(
             kept = [
                 endings[index]
                 for index in range(start, end)
-                if index < start + 2 or not is_empty_row(bodies[index])
+                if index < start + 2
+                or not is_empty_row(bodies[index], strip_code=strip_code)
             ]
             kept[-1] = endings[end - 1]
             endings[start:end] = kept
@@ -292,6 +295,12 @@ def main(argv=None):
         action="store_true",
         help="remove every kind of white space from both ends of each cell, "
         "such as no-break spaces, before the columns are lined up",
+    )
+    parser.add_argument(
+        "--strip-code",
+        action="store_true",
+        help="remove the backticks around inline code in every table's "
+        "cells, keeping the code's text",
     )
     parser.add_argument(
         "--drop-empty-rows",
@@ -452,6 +461,7 @@ def main(argv=None):
                 transpose=args.transpose,
                 truncate=args.truncate,
                 sort_desc=args.sort_desc,
+                strip_code=args.strip_code,
             )
             if args.end_of_line is not None:
                 result = set_line_endings(result, args.end_of_line)
