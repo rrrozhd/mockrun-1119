@@ -9,7 +9,9 @@ import tempfile
 
 from . import __version__
 from .format import (
+    HEADER_CASES,
     RowTooLongError,
+    check_header_case,
     check_max_width,
     check_min_width,
     check_sort,
@@ -26,14 +28,22 @@ def _align(value):
         raise argparse.ArgumentTypeError(str(error))
 
 
-def format_text(text, align=None, *, max_width=None, min_width=None, sort=None):
+def format_text(
+    text,
+    align=None,
+    *,
+    max_width=None,
+    min_width=None,
+    sort=None,
+    header_case=None,
+):
     """Return text with every pipe table formatted and all else untouched.
 
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width, min_width and sort, if given, are passed on to format_table
-    for every table.
+    max_width, min_width, sort and header_case, if given, are passed on to
+    format_table for every table.
 
     A table row with more cells than its header raises ValueError, whose
     message gives the row's line number in text.
@@ -41,6 +51,7 @@ def format_text(text, align=None, *, max_width=None, min_width=None, sort=None):
     check_max_width(max_width)
     check_min_width(min_width, max_width)
     check_sort(sort)
+    check_header_case(header_case)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -58,6 +69,7 @@ def format_text(text, align=None, *, max_width=None, min_width=None, sort=None):
                 max_width=max_width,
                 min_width=min_width,
                 sort=sort,
+                header_case=header_case,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -169,6 +181,12 @@ def main(argv=None):
         "numbers when every cell in the column is one, else as text",
     )
     parser.add_argument(
+        "--header-case",
+        choices=HEADER_CASES,
+        help="rewrite every table's header cells in upper, lower or title "
+        "case; the other rows keep theirs",
+    )
+    parser.add_argument(
         "--align",
         type=_align,
         metavar="LIST",
@@ -210,6 +228,7 @@ def main(argv=None):
                 max_width=args.max_width,
                 min_width=args.min_width,
                 sort=args.sort,
+                header_case=args.header_case,
             )
             if args.check:
                 if result != text:

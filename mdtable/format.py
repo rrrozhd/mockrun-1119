@@ -117,6 +117,34 @@ def sort_rows(rows: list[list[str]], column: int) -> list[list[str]]:
     return sorted(rows, key=lambda row: row[column])
 
 
+HEADER_CASES = ("upper", "lower", "title")
+
+_WORD = re.compile(r"[^\W_]+(?:['\u2019][^\W_]+)*")
+
+
+def check_header_case(header_case):
+    """Raise ValueError unless header_case is None, upper, lower or title."""
+    if header_case is not None and header_case not in HEADER_CASES:
+        raise ValueError(
+            f"invalid header case {header_case!r}: use upper, lower or title"
+        )
+
+
+def change_case(cell: str, case: str) -> str:
+    """Return cell in upper, lower or title case.
+
+    Title case gives every word a capital first letter and makes its other
+    letters small. A word is a run of letters and digits, and an apostrophe
+    inside it does not end it, so "don't" becomes "Don't".
+    """
+    check_header_case(case)
+    if case == "upper":
+        return cell.upper()
+    if case == "lower":
+        return cell.lower()
+    return _WORD.sub(lambda word: word[0][0].title() + word[0][1:].lower(), cell)
+
+
 ALIGNMENTS = {"left": ":---", "right": "---:", "center": ":---:", "centre": ":---:"}
 
 
@@ -152,7 +180,13 @@ class RowTooLongError(ValueError):
 
 
 def format_table(
-    lines: list[str], align=None, *, max_width=None, min_width=None, sort=None
+    lines: list[str],
+    align=None,
+    *,
+    max_width=None,
+    min_width=None,
+    sort=None,
+    header_case=None,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -174,12 +208,17 @@ def format_table(
     max_width cuts them. A table with fewer columns than sort keeps its rows
     in their order.
 
+    With header_case, "upper", "lower" or "title", the header's cells are
+    rewritten in that case as change_case does, before max_width cuts them.
+    The other rows keep their text. Any other value raises ValueError.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
     check_max_width(max_width)
     check_min_width(min_width, max_width)
     check_sort(sort)
+    check_header_case(header_case)
     rows = [_split_row(line) for line in lines]
     markers = rows[1]
     column_count = len(rows[0])
@@ -198,6 +237,8 @@ def format_table(
         row.extend([""] * (column_count - len(row)))
     if sort is not None and sort <= column_count:
         rows[2:] = sort_rows(rows[2:], sort - 1)
+    if header_case is not None:
+        rows[0] = [change_case(cell, header_case) for cell in rows[0]]
     data = [rows[0], *rows[2:]]
     for row in data:
         if max_width is not None:
