@@ -513,6 +513,43 @@ becomes
 | Note | red        | small |
 ```
 
+Cut long cells to 10 characters:
+
+```sh
+python3 -m mdtable --truncate 10 notes.md
+```
+
+`--truncate N` shortens every cell longer than `N` characters, header cells
+included, to its first `N-1` characters plus an ellipsis (`…`), so the cut
+cell is `N` characters long. Cells of `N` characters or fewer are left alone,
+and without the option nothing is cut. It counts characters, where
+`--max-width` counts the columns they take: a wide character such as `東` is
+one character and two columns. With `--truncate 1` a longer cell is the
+ellipsis alone. `N` must be a positive whole number; anything else is wrong
+usage (exit code 2). The cells are cut after `--sort` has ordered the rows
+and `--header-case` has changed the header, both by the whole cells, and the
+`#` column of `--number-rows` is left alone. With `--max-width` as well, a
+cell is cut to `N` characters first and then to the width. It combines with
+the other options, `--tabs`, `--check` (a table with a longer cell is then
+not formatted), `--diff` and `--write` among them. With `--truncate 10`, this
+table
+
+```markdown
+| Name | Note |
+|---|---|
+| mdtable | lines up the columns of tables |
+| 東京タワー | 東京都港区芝公園にある |
+```
+
+becomes
+
+```markdown
+| Name       | Note                |
+| ---------- | ------------------- |
+| mdtable    | lines up …          |
+| 東京タワー | 東京都港区芝公園に… |
+```
+
 Turn tab-separated data into a table:
 
 ```sh
@@ -731,6 +768,9 @@ After:
 - `--max-width` cuts a cell's text without reading its Markdown, so a cut
   can fall inside a code span, link or emphasis and leave it unclosed. The
   cut text is gone: formatting the result again does not bring it back.
+- `--truncate` cuts a cell's text without reading its Markdown either, and
+  counts every character, so a cut can also fall inside an escape such as
+  `\|` or between a letter and its combining mark. The cut text is gone.
 - `--header-case` changes a header cell's text without reading its Markdown,
   so it also changes the letters of a code span, a link's address or an HTML
   entity in the header (`&amp;` in upper case is `&AMP;`). The case the
