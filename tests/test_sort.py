@@ -291,10 +291,6 @@ class CommandLineSortTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn(b"line 4", result.stderr)
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_reverse_sorts_descending(self):
         result = run("--sort", "2", "--reverse", stdin=self.MESSY)
         self.assertEqual(result.returncode, 0)
@@ -321,3 +317,7 @@ if __name__ == "__main__":
         self.assertEqual(
             run("--check", "--sort", "2", "--reverse", self.path).returncode, 0
         )
+
+
+if __name__ == "__main__":
+    unittest.main()

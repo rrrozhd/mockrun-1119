@@ -185,6 +185,40 @@ order, and the header and the alignment row stay on top. With
 | Watermelon |     2 |
 ```
 
+Write every table's header in upper case:
+
+```sh
+python3 -m mdtable --header-case upper notes.md
+```
+
+`--header-case` takes `upper`, `lower` or `title` and rewrites the cells of
+each table's header row in that case. The alignment row and the body rows keep
+their text; their padding follows the header's new width when that changes
+(`straße` in upper case is `STRASSE`). `title` gives every word a capital
+first letter and makes its other letters small: a word is a run of letters
+and digits, an apostrophe inside it does not end it (`don't` becomes
+`Don't`), and anything else does (`unit-price` becomes `Unit-Price`). Any
+other value is wrong usage (exit code 2). The case is changed before
+`--max-width` cuts the cell, and it combines with `--align`, `--min-width`,
+`--sort`, `--check` (a table whose header is in another case is not
+formatted), `--diff` and `--write`. With `--header-case title`, this table
+
+```markdown
+| item NAME | unit-price |
+|---|--:|
+| fig | 0.40 |
+| apple | 1.20 |
+```
+
+becomes
+
+```markdown
+| Item Name | Unit-Price |
+| --------- | ---------: |
+| fig       |       0.40 |
+| apple     |       1.20 |
+```
+
 Format files in place:
 
 ```sh
@@ -328,6 +362,10 @@ After:
 - `--max-width` cuts a cell's text without reading its Markdown, so a cut
   can fall inside a code span, link or emphasis and leave it unclosed. The
   cut text is gone: formatting the result again does not bring it back.
+- `--header-case` changes a header cell's text without reading its Markdown,
+  so it also changes the letters of a code span, a link's address or an HTML
+  entity in the header (`&amp;` in upper case is `&AMP;`). The case the
+  header had is gone: formatting the result again does not bring it back.
 - A table inside a block quote (lines starting with `>`) is left as it is,
   and `--check` does not report it.
 
