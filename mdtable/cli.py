@@ -187,6 +187,12 @@ def main(argv=None):
         "change in each input that is not formatted",
     )
     parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="with --check, print nothing about inputs that are not "
+        "formatted; the exit code alone tells the result",
+    )
+    parser.add_argument(
         "--max-width",
         type=_positive,
         metavar="N",
@@ -263,6 +269,12 @@ def main(argv=None):
         parser.error("--write needs at least one FILE")
     if args.diff and not args.check:
         parser.error("--diff needs --check")
+    if args.quiet and not args.check:
+        parser.error("--quiet needs --check")
+    if args.quiet and args.diff:
+        parser.error("--quiet cannot be combined with --diff")
+    if args.quiet and args.stats:
+        parser.error("--quiet cannot be combined with --stats")
     if args.reverse and args.sort is None:
         parser.error("--reverse needs --sort")
     if (
@@ -308,7 +320,10 @@ def main(argv=None):
             )
             if args.check:
                 if result != text:
-                    print(f"mdtable: {name} is not formatted", file=sys.stderr)
+                    if not args.quiet:
+                        print(
+                            f"mdtable: {name} is not formatted", file=sys.stderr
+                        )
                     if args.diff:
                         # Bytes, as for --write: line endings and any file
                         # name are printed as they are.

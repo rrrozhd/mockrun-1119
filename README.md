@@ -61,6 +61,18 @@ marked with `\ No newline at end of file`. For example:
 +| Apple |    14 |
 ```
 
+Check without printing anything, for scripts that only need the exit code:
+
+```sh
+python3 -m mdtable --check --quiet notes.md docs/*.md
+```
+
+`--quiet` goes with `--check`; on its own it is wrong usage (exit code 2), and
+so is giving it with `--diff` or `--stats`. No "is not formatted" lines are printed: the
+exit code alone tells the result, 0 when every input is formatted and 1 when
+one is not. A file that cannot be read or formatted is still reported on
+stderr (exit code 2).
+
 Print the version:
 
 ```sh
