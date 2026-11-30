@@ -21,6 +21,7 @@ from .format import (
     parse_align,
 )
 from .tables import find_tables
+from .tsv import tsv_to_table
 
 
 def _align(value):
@@ -212,8 +213,16 @@ def main(argv=None):
         help="set column alignment in every table: left, right or center, "
         "one per column, separated by commas (e.g. left,right,center)",
     )
+    parser.add_argument(
+        "--tabs",
+        action="store_true",
+        help="read tab-separated lines instead of Markdown and print them "
+        "as one table, the first line as its header",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
+    if args.tabs and (args.check or args.write):
+        parser.error("--tabs cannot be combined with --check or --write")
     if args.write and not args.files:
         parser.error("--write needs at least one FILE")
     if args.diff and not args.check:
@@ -245,7 +254,8 @@ def main(argv=None):
                     data = handle.read()
             # Bytes in and out: text mode would rewrite line endings.
             text = data.decode("utf-8")
-            result = format_text(
+            convert = tsv_to_table if args.tabs else format_text
+            result = convert(
                 text,
                 args.align,
                 max_width=args.max_width,

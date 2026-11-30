@@ -251,6 +251,43 @@ becomes
 | Fig | 12000 |
 ```
 
+Turn tab-separated data into a table:
+
+```sh
+python3 -m mdtable --tabs data.tsv
+```
+
+`--tabs` reads tab-separated lines instead of Markdown, from the file or from
+stdin, and prints them as one table. Each line is a row and each tab starts a
+new cell; the first line is the header, and an alignment row is added under
+it. The table is lined up like any other. A `|` in a cell is written `\|`, so
+it stays in its cell. A row with fewer cells than the header is padded with
+empty cells, and a row with more is refused with its line number (exit code
+2), as in a Markdown table. Lines that are empty or hold only spaces are
+skipped, wherever they are, and input with no other line prints nothing.
+Spaces at either end of a cell are dropped. The output's lines end as the
+header line did (`\r\n` or `\n`), also when the last line of the input had no
+line ending. Quotes mean nothing special: a tab always starts a new cell. It
+combines with `--align`, `--max-width`, `--min-width`, `--sort`, `--reverse`,
+`--header-case` and `--compact`. It prints a new table rather than formatting
+a file, so giving it with `--check` or `--write` is wrong usage (exit code 2).
+With `--tabs --align left,right`, these lines (the gaps are tabs)
+
+```text
+Item	Qty	Note
+Watermelon	2	red|green
+Fig	12000
+```
+
+become
+
+```markdown
+| Item       |   Qty | Note       |
+| :--------- | ----: | ---------- |
+| Watermelon |     2 | red\|green |
+| Fig        | 12000 |            |
+```
+
 Format files in place:
 
 ```sh
