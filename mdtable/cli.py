@@ -7,12 +7,16 @@ import sys
 import tempfile
 
 from . import __version__
-from .format import format_table
+from .format import check_max_width, format_table
 from .tables import find_tables
 
 
-def format_text(text):
-    """Return text with every pipe table formatted and all else untouched."""
+def format_text(text, *, max_width=None):
+    """Return text with every pipe table formatted and all else untouched.
+
+    max_width, if given, is passed on to format_table for every table.
+    """
+    check_max_width(max_width)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -23,7 +27,7 @@ def format_text(text):
         # nested under a list item stays in it.
         header = bodies[start]
         indent = header[: len(header) - len(header.lstrip(" "))]
-        rows = format_table(bodies[start:end])
+        rows = format_table(bodies[start:end], max_width=max_width)
         bodies[start:end] = [indent + row for row in rows]
     return "".join(body + ending for body, ending in zip(bodies, endings))
 
@@ -47,6 +51,18 @@ def _replace(path, data):
         raise
 
 
+def _max_width(value):
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise argparse.ArgumentTypeError(
+            f"must be a positive whole number, not {value!r}"
+        )
+    return number
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="mdtable",
@@ -66,6 +82,12 @@ def main(argv=None):
         action="store_true",
         help="rewrite each FILE in place and print the ones that changed",
     )
+    parser.add_argument(
+        "--max-width",
+        type=_max_width,
+        metavar="N",
+        help="cut cells wider than N columns, ending them with an ellipsis",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
     if args.write and not args.files:
@@ -84,7 +106,7 @@ def main(argv=None):
                     data = handle.read()
             # Bytes in and out: text mode would rewrite line endings.
             text = data.decode("utf-8")
-            result = format_text(text)
+            result = format_text(text, max_width=args.max_width)
             if args.check:
                 if result != text:
                     print(f"mdtable: {name} is not formatted", file=sys.stderr)
