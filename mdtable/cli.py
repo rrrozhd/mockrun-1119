@@ -273,6 +273,8 @@ def main(argv=None):
         parser.error("--quiet needs --check")
     if args.quiet and args.diff:
         parser.error("--quiet cannot be combined with --diff")
+    if args.quiet and args.stats:
+        parser.error("--quiet cannot be combined with --stats")
     if args.reverse and args.sort is None:
         parser.error("--reverse needs --sort")
     if (

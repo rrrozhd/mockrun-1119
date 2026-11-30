@@ -74,6 +74,11 @@ class QuietOptionTest(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (2, b""))
         self.assertIn(b"--quiet cannot be combined with --diff", result.stderr)
 
+    def test_quiet_and_stats_are_refused(self):
+        result = run("--check", "--quiet", "--stats", stdin=MESSY)
+        self.assertEqual((result.returncode, result.stdout), (2, b""))
+        self.assertIn(b"--quiet cannot be combined with --stats", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
