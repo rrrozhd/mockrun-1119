@@ -10,7 +10,9 @@ import tempfile
 from . import __version__
 from .format import (
     HEADER_CASES,
+    NoSuchColumnError,
     RowTooLongError,
+    check_columns,
     check_compact,
     check_header_case,
     check_max_width,
@@ -18,7 +20,9 @@ from .format import (
     check_reverse,
     check_sort,
     format_table,
+    is_empty_row,
     parse_align,
+    parse_columns,
 )
 from .tables import find_tables
 from .tsv import tsv_to_table
@@ -27,6 +31,13 @@ from .tsv import tsv_to_table
 def _align(value):
     try:
         return parse_align(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error))
+
+
+def _columns(value):
+    try:
+        return parse_columns(value)
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error))
 
@@ -43,6 +54,9 @@ def format_text(
     compact=False,
     outer_pipes=True,
     strip=False,
+    drop_empty_rows=False,
+    columns=None,
+    number_rows=False,
     stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
@@ -50,15 +64,19 @@ def format_text(
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width, min_width, sort, reverse, header_case, compact, outer_pipes
-    and strip, if given, are passed on to format_table for every table.
+    max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
+    strip, drop_empty_rows, columns and number_rows, if given, are passed on
+    to format_table for every table. A body row that drop_empty_rows leaves out
+    goes with its line ending, so the lines around the table stay where they
+    were.
 
     stats, if given, is a list of two numbers: the number of tables found in
     text is added to the first and the number of those whose lines formatting
     changed to the second. It is left as it was when ValueError is raised.
 
     A table row with more cells than its header raises ValueError, whose
-    message gives the row's line number in text.
+    message gives the row's line number in text. So does a table with fewer
+    columns than columns asks for, with the line number of its header.
     """
     check_max_width(max_width)
     check_min_width(min_width, max_width)
@@ -66,13 +84,16 @@ def format_text(
     check_reverse(reverse, sort)
     check_header_case(header_case)
     check_compact(compact, min_width)
+    check_columns(columns)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
     endings = [part[len(body):] + "\n" for part, body in zip(parts, bodies)]
     endings[-1] = endings[-1][:-1]  # nothing follows the last newline
     found = changed = 0
-    for start, end in find_tables(bodies):
+    removed = 0  # lines dropped from the tables before this one
+    for first, last in find_tables(bodies):
+        start, end = first - removed, last - removed
         # format_table drops leading spaces; put the header's back so a table
         # nested under a list item stays in it.
         header = bodies[start]
@@ -89,14 +110,30 @@ def format_text(
                 compact=compact,
                 outer_pipes=outer_pipes,
                 strip=strip,
+                drop_empty_rows=drop_empty_rows,
+                columns=columns,
+                number_rows=number_rows,
             )
         except RowTooLongError as error:
             raise ValueError(
-                f"line {start + error.row + 1}: table row {error.detail}"
+                f"line {first + error.row + 1}: table row {error.detail}"
             ) from None
+        except NoSuchColumnError as error:
+            raise ValueError(f"line {first + 1}: table {error.detail}") from None
         rows = [indent + row for row in rows]
         found += 1
         changed += rows != bodies[start:end]
+        if len(rows) < end - start:
+            # Rows were dropped: their endings go too, but the table's last
+            # line ends as it did, so a file's last line keeps its ending.
+            kept = [
+                endings[index]
+                for index in range(start, end)
+                if index < start + 2 or not is_empty_row(bodies[index])
+            ]
+            kept[-1] = endings[end - 1]
+            endings[start:end] = kept
+            removed += end - start - len(rows)
         bodies[start:end] = rows
     if stats is not None:
         stats[0] += found
@@ -236,6 +273,12 @@ def main(argv=None):
         "such as no-break spaces, before the columns are lined up",
     )
     parser.add_argument(
+        "--drop-empty-rows",
+        action="store_true",
+        help="leave out every body row whose cells are all empty; the "
+        "header and the alignment row are always kept",
+    )
+    parser.add_argument(
         "--sort",
         type=_positive,
         metavar="N",
@@ -259,6 +302,19 @@ def main(argv=None):
         metavar="LIST",
         help="set column alignment in every table: left, right or center, "
         "one per column, separated by commas (e.g. left,right,center)",
+    )
+    parser.add_argument(
+        "--columns",
+        type=_columns,
+        metavar="LIST",
+        help="keep only these columns of every table, in the order given: "
+        "column numbers counted from 1, separated by commas (e.g. 1,3)",
+    )
+    parser.add_argument(
+        "--number-rows",
+        action="store_true",
+        help="give every table a new first column, headed #, that numbers "
+        "its body rows from 1",
     )
     parser.add_argument(
         "--tabs",
@@ -336,6 +392,9 @@ def main(argv=None):
                 compact=args.compact,
                 outer_pipes=not args.no_outer_pipes,
                 strip=args.strip,
+                drop_empty_rows=args.drop_empty_rows,
+                columns=args.columns,
+                number_rows=args.number_rows,
             )
             if args.end_of_line is not None:
                 result = set_line_endings(result, args.end_of_line)
@@ -365,7 +424,8 @@ def main(argv=None):
             print(f"mdtable: {name}: not valid UTF-8", file=sys.stderr)
             status = 2
         except ValueError as error:
-            # A row longer than its table's header: nothing is written.
+            # A row longer than its table's header, or a table without a
+            # column that --columns asks for: nothing is written.
             print(f"mdtable: {name}: {error}", file=sys.stderr)
             status = 2
         except OSError as error:

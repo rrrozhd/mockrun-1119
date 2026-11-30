@@ -343,6 +343,133 @@ becomes
 | Fig        | 12000 |
 ```
 
+Leave out the rows that hold nothing:
+
+```sh
+python3 -m mdtable --drop-empty-rows notes.md
+```
+
+`--drop-empty-rows` leaves out every body row whose cells are all empty or
+hold only white space, in every table of the input. A row with anything in
+any cell is kept, and so are the header and the alignment row, always: a
+table whose body rows are all empty is left with those two. The lines around
+the table are untouched. A row with more cells than the header is still
+refused, empty or not. With `--columns`, a row is judged by all its cells as
+they are in the input, not only by the columns kept. It combines with the other options, `--tabs`,
+`--check` (a table with such a row is then not formatted), `--diff` and
+`--write` among them. Without `--drop-empty-rows` the output is as before.
+With `--drop-empty-rows`, this table
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| | |
+| Fig | |
+|   |   |
+```
+
+becomes
+
+```markdown
+| Item       |  Qty |
+| ---------- | ---: |
+| Watermelon |    2 |
+| Fig        |      |
+```
+
+Number the rows of every table:
+
+```sh
+python3 -m mdtable --number-rows notes.md
+```
+
+`--number-rows` gives every table of the input a new first column. Its header
+is `#`, its alignment row cell is plain dashes, and its body cells number the
+table's body rows from 1; each table starts again at 1. The rows are numbered
+in the order they are written, so after `--sort` has ordered them and
+`--drop-empty-rows` has left some out. The column is added last: the numbers
+given to `--align`, `--sort` and `--columns` still count the table's own
+columns, and `--header-case` and `--max-width` leave it alone, while
+`--min-width` widens it like any other column. With `--no-outer-pipes` the
+leading pipe stays, since a row starting with `#` would read as a heading. It
+combines with the other options, `--tabs`, `--diff` and `--write` among them.
+Every run adds the column, also to a table that already has one, so with
+`--check` every input that holds a table is reported as not formatted, and
+`--write` is to be run once. Without `--number-rows` the output is as before.
+With `--number-rows`, this table
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| Fig | 12000 |
+| Apple | 14 |
+```
+
+becomes
+
+```markdown
+| #   | Item       |   Qty |
+| --- | ---------- | ----: |
+| 1   | Watermelon |     2 |
+| 2   | Fig        | 12000 |
+| 3   | Apple      |    14 |
+```
+
+Keep only some of the columns of every table:
+
+```sh
+python3 -m mdtable --columns 1,3 notes.md
+```
+
+`--columns LIST` writes every table with only the columns the list names, in
+the order it names them: column numbers counted from 1, separated by commas.
+`--columns 3,1` gives the third column and then the first, and a number given
+twice gives its column twice. Each column keeps its alignment. The list must
+hold at least one number and nothing but positive whole numbers; anything
+else, such as `0`, `a` or `1,,3`, is wrong usage (exit code 2). A table with
+fewer columns than a number in the list is refused: the file is reported with
+the line number of the table's header and is not formatted or rewritten, and
+the other files are still handled (exit code 2). For example:
+
+```text
+mdtable: notes.md: line 6: table has only 2 columns, so there is no column 3
+```
+
+The columns are chosen before anything else but `--strip`, so the other
+options see the table that is left: the first entry of `--align` and the `1`
+of `--sort` are the first column kept, and the columns are as wide as the
+cells kept. It combines with `--max-width`, `--min-width`, `--header-case`,
+`--compact`, `--no-outer-pipes`, `--tabs`, `--diff` and `--write`, which
+removes the other columns from the file. With `--check`, a table with other
+columns than the list gives is not formatted. With `--columns 1,3`, this table
+
+```markdown
+| Item | Qty | Note |
+|---|--:|---|
+| Watermelon | 2 | red |
+| Fig | 12000 | small |
+```
+
+becomes
+
+```markdown
+| Item       | Note  |
+| ---------- | ----- |
+| Watermelon | red   |
+| Fig        | small |
+```
+
+and with `--columns 3,1`
+
+```markdown
+| Note  | Item       |
+| ----- | ---------- |
+| red   | Watermelon |
+| small | Fig        |
+```
+
 Turn tab-separated data into a table:
 
 ```sh
@@ -475,11 +602,11 @@ mdtable: notes.md: line 6: table row has 3 cells, but the header has only 2
 More than one file needs `--check` or `--write`. A file that cannot be read is
 reported and skipped, and the others are still handled.
 
-| Exit code | Meaning                                                                                                                                                          |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0         | output written, nothing to change, or `--write` finished                                                                                                         |
-| 1         | `--check` found a table that is not formatted, and no file failed                                                                                                |
-| 2         | wrong usage, or any file failed: it could not be read, is not valid UTF-8, could not be written, has other hard links, or has a table row longer than its header |
+| Exit code | Meaning                                                                                                                                                                                                    |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0         | output written, nothing to change, or `--write` finished                                                                                                                                                   |
+| 1         | `--check` found a table that is not formatted, and no file failed                                                                                                                                          |
+| 2         | wrong usage, or any file failed: it could not be read, is not valid UTF-8, could not be written, has other hard links, has a table row longer than its header, or lacks a column that `--columns` asks for |
 
 Exit code 2 wins: a `--check` run that finds an unformatted file and also
 fails on another file exits 2.
@@ -565,6 +692,9 @@ After:
   so it also changes the letters of a code span, a link's address or an HTML
   entity in the header (`&amp;` in upper case is `&AMP;`). The case the
   header had is gone: formatting the result again does not bring it back.
+- `--columns` removes the other columns for good: formatting the result
+  again does not bring them back, and running it twice with the same list
+  takes the columns of what the first run left.
 - A table inside a block quote (lines starting with `>`) is left as it is,
   and `--check` does not report it.
 
