@@ -285,6 +285,7 @@ def format_table(
     strip=False,
     drop_empty_rows=False,
     columns=None,
+    number_rows=False,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -345,6 +346,13 @@ def format_table(
     raises NoSuchColumnError; an empty list, or an entry that is not a
     positive integer, raises ValueError.
 
+    With number_rows, the table gains a new first column whose header is "#"
+    and whose body cells number the body rows from 1, in the order they are
+    written: after drop_empty_rows and sort. Its delimiter cell is plain
+    dashes. The column is added last, so the numbers of align, sort and
+    columns still count the table's own columns, and header_case and
+    max_width leave it alone; min_width widens it like any other.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
@@ -390,6 +398,12 @@ def format_table(
     for row in data:
         if max_width is not None:
             row[:] = [truncate(cell, max_width) for cell in row]
+    if number_rows:
+        rows[0].insert(0, "#")
+        markers.insert(0, "---")
+        for number, row in enumerate(rows[2:], start=1):
+            row.insert(0, str(number))
+        column_count += 1
 
     for column, marker in enumerate(markers):
         left = ":" if marker.startswith(":") else ""

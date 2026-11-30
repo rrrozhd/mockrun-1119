@@ -378,6 +378,45 @@ becomes
 | Fig        |      |
 ```
 
+Number the rows of every table:
+
+```sh
+python3 -m mdtable --number-rows notes.md
+```
+
+`--number-rows` gives every table of the input a new first column. Its header
+is `#`, its alignment row cell is plain dashes, and its body cells number the
+table's body rows from 1; each table starts again at 1. The rows are numbered
+in the order they are written, so after `--sort` has ordered them and
+`--drop-empty-rows` has left some out. The column is added last: the numbers
+given to `--align`, `--sort` and `--columns` still count the table's own
+columns, and `--header-case` and `--max-width` leave it alone, while
+`--min-width` widens it like any other column. With `--no-outer-pipes` the
+leading pipe stays, since a row starting with `#` would read as a heading. It
+combines with the other options, `--tabs`, `--diff` and `--write` among them.
+Every run adds the column, also to a table that already has one, so with
+`--check` every input that holds a table is reported as not formatted, and
+`--write` is to be run once. Without `--number-rows` the output is as before.
+With `--number-rows`, this table
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| Fig | 12000 |
+| Apple | 14 |
+```
+
+becomes
+
+```markdown
+| #   | Item       |   Qty |
+| --- | ---------- | ----: |
+| 1   | Watermelon |     2 |
+| 2   | Fig        | 12000 |
+| 3   | Apple      |    14 |
+```
+
 Keep only some of the columns of every table:
 
 ```sh

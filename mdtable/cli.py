@@ -56,6 +56,7 @@ def format_text(
     strip=False,
     drop_empty_rows=False,
     columns=None,
+    number_rows=False,
     stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
@@ -64,8 +65,8 @@ def format_text(
     alignment of every table's columns, from the first one on.
 
     max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
-    strip, drop_empty_rows and columns, if given, are passed on to
-    format_table for every table. A body row that drop_empty_rows leaves out
+    strip, drop_empty_rows, columns and number_rows, if given, are passed on
+    to format_table for every table. A body row that drop_empty_rows leaves out
     goes with its line ending, so the lines around the table stay where they
     were.
 
@@ -111,6 +112,7 @@ def format_text(
                 strip=strip,
                 drop_empty_rows=drop_empty_rows,
                 columns=columns,
+                number_rows=number_rows,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -309,6 +311,12 @@ def main(argv=None):
         "column numbers counted from 1, separated by commas (e.g. 1,3)",
     )
     parser.add_argument(
+        "--number-rows",
+        action="store_true",
+        help="give every table a new first column, headed #, that numbers "
+        "its body rows from 1",
+    )
+    parser.add_argument(
         "--tabs",
         action="store_true",
         help="read tab-separated lines instead of Markdown and print them "
@@ -386,6 +394,7 @@ def main(argv=None):
                 strip=args.strip,
                 drop_empty_rows=args.drop_empty_rows,
                 columns=args.columns,
+                number_rows=args.number_rows,
             )
             if args.end_of_line is not None:
                 result = set_line_endings(result, args.end_of_line)
