@@ -1,6 +1,7 @@
 """Command line: read Markdown, line up its pipe tables, write it back."""
 
 import argparse
+import difflib
 import os
 import shutil
 import sys
@@ -79,6 +80,32 @@ def _replace(path, data):
         raise
 
 
+def _lines(text):
+    """Split text after each "\n" only, so a "\r" stays with its line."""
+    lines = text.split("\n")
+    last = lines.pop()
+    lines = [line + "\n" for line in lines]
+    if last:
+        lines.append(last)
+    return lines
+
+
+def unified_diff(text, result, name):
+    """Return a unified diff that turns text into result, both called name.
+
+    A last line with no newline is followed by the usual marker line, so the
+    diff stays one line per line.
+    """
+    output = []
+    for line in difflib.unified_diff(
+        _lines(text), _lines(result), fromfile=name, tofile=name
+    ):
+        output.append(line)
+        if not line.endswith("\n"):
+            output.append("\n\\ No newline at end of file\n")
+    return "".join(output)
+
+
 def _positive(value):
     try:
         number = int(value)
@@ -111,6 +138,12 @@ def main(argv=None):
         help="rewrite each FILE in place and print the ones that changed",
     )
     parser.add_argument(
+        "--diff",
+        action="store_true",
+        help="with --check, print a unified diff of what formatting would "
+        "change in each input that is not formatted",
+    )
+    parser.add_argument(
         "--max-width",
         type=_positive,
         metavar="N",
@@ -134,6 +167,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.write and not args.files:
         parser.error("--write needs at least one FILE")
+    if args.diff and not args.check:
+        parser.error("--diff needs --check")
     if len(args.files) > 1 and not (args.check or args.write):
         parser.error("several files need --check or --write")
 
@@ -154,6 +189,14 @@ def main(argv=None):
             if args.check:
                 if result != text:
                     print(f"mdtable: {name} is not formatted", file=sys.stderr)
+                    if args.diff:
+                        # Bytes, as for --write: line endings and any file
+                        # name are printed as they are.
+                        sys.stdout.buffer.write(
+                            unified_diff(text, result, name).encode(
+                                "utf-8", "surrogateescape"
+                            )
+                        )
                     status = max(status, 1)
             elif args.write:
                 if result != text:
