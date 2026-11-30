@@ -338,6 +338,59 @@ class FormatTextTest(unittest.TestCase):
         text = "one\r\ntwo\nthree\r\n"
         self.assertEqual(format_text(text), text)
 
+class RowLengthTest(unittest.TestCase):
+    LONG = b"# Title\n\n|a|b|\n|-|-|\n|1|2|\n|1|2|3|\n"
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = directory.name
+
+    def test_format_text_pads_a_short_row(self):
+        self.assertEqual(
+            format_text("|a|b|\n|-|-|\n|1|\n"),
+            "| a   | b   |\n| --- | --- |\n| 1   |     |\n",
+        )
+
+    def test_format_text_names_the_line_of_a_long_row(self):
+        with self.assertRaises(ValueError) as caught:
+            format_text(self.LONG.decode())
+        self.assertEqual(
+            str(caught.exception),
+            "line 6: table row has 3 cells, but the header has only 2",
+        )
+
+    def test_long_row_is_reported_with_exit_code_2(self):
+        result = run(stdin=self.LONG)
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
+        self.assertEqual(
+            result.stderr.decode().strip(),
+            "mdtable: stdin: line 6: table row has 3 cells, "
+            "but the header has only 2",
+        )
+
+    def test_check_reports_a_long_row_with_exit_code_2(self):
+        result = run("--check", stdin=self.LONG)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b"line 6", result.stderr)
+
+    def test_write_leaves_a_file_with_a_long_row_and_handles_the_rest(self):
+        bad = os.path.join(self.directory, "bad.md")
+        good = os.path.join(self.directory, "good.md")
+        with open(bad, "wb") as handle:
+            handle.write(self.LONG)
+        with open(good, "wb") as handle:
+            handle.write(MESSY)
+        result = run("--write", bad, good)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b"bad.md: line 6", result.stderr)
+        with open(bad, "rb") as handle:
+            self.assertEqual(handle.read(), self.LONG)
+        with open(good, "rb") as handle:
+            self.assertEqual(handle.read(), TIDY)
+
+
 
 if __name__ == "__main__":
     unittest.main()

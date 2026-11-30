@@ -94,6 +94,21 @@ def parse_align(value: str) -> list[str]:
     return names
 
 
+class RowTooLongError(ValueError):
+    """A row has more cells than the table's header.
+
+    row is the row's index in the table's lines (the header is 0), cells its
+    number of cells and columns the header's.
+    """
+
+    def __init__(self, row: int, cells: int, columns: int):
+        self.row = row
+        self.cells = cells
+        self.columns = columns
+        self.detail = f"has {cells} cells, but the header has only {columns}"
+        super().__init__(f"line {row + 1} of the table {self.detail}")
+
+
 def format_table(lines: list[str], align=None, *, max_width=None) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -105,11 +120,17 @@ def format_table(lines: list[str], align=None, *, max_width=None) -> list[str]:
 
     With max_width, a cell wider than that many columns is cut and ends in an
     ellipsis, so that no cell is wider than max_width.
+
+    The header sets the number of columns. A row with fewer cells gains empty
+    ones; a row with more raises RowTooLongError, which names the row.
     """
     check_max_width(max_width)
     rows = [_split_row(line) for line in lines]
     markers = rows[1]
-    column_count = max(map(len, rows))
+    column_count = len(rows[0])
+    for index, row in enumerate(rows):
+        if len(row) > column_count:
+            raise RowTooLongError(index, len(row), column_count)
     markers.extend(["---"] * (column_count - len(markers)))
     for column, name in enumerate(align or []):
         if name not in ALIGNMENTS:

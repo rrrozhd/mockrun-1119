@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 from . import __version__
-from .format import check_max_width, format_table, parse_align
+from .format import RowTooLongError, check_max_width, format_table, parse_align
 from .tables import find_tables
 
 
@@ -25,6 +25,9 @@ def format_text(text, align=None, *, max_width=None):
     alignment of every table's columns, from the first one on.
 
     max_width, if given, is passed on to format_table for every table.
+
+    A table row with more cells than its header raises ValueError, whose
+    message gives the row's line number in text.
     """
     check_max_width(max_width)
     parts = text.split("\n")
@@ -37,7 +40,12 @@ def format_text(text, align=None, *, max_width=None):
         # nested under a list item stays in it.
         header = bodies[start]
         indent = header[: len(header) - len(header.lstrip(" "))]
-        rows = format_table(bodies[start:end], align, max_width=max_width)
+        try:
+            rows = format_table(bodies[start:end], align, max_width=max_width)
+        except RowTooLongError as error:
+            raise ValueError(
+                f"line {start + error.row + 1}: table row {error.detail}"
+            ) from None
         bodies[start:end] = [indent + row for row in rows]
     return "".join(body + ending for body, ending in zip(bodies, endings))
 
@@ -137,6 +145,10 @@ def main(argv=None):
                 sys.stdout.buffer.write(result.encode("utf-8"))
         except UnicodeDecodeError:
             print(f"mdtable: {name}: not valid UTF-8", file=sys.stderr)
+            status = 2
+        except ValueError as error:
+            # A row longer than its table's header: nothing is written.
+            print(f"mdtable: {name}: {error}", file=sys.stderr)
             status = 2
         except OSError as error:
             print(f"mdtable: {name}: {error.strerror}", file=sys.stderr)

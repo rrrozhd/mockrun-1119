@@ -1,6 +1,6 @@
 import unittest
 
-from mdtable.format import display_width, format_table, parse_align
+from mdtable.format import RowTooLongError, display_width, format_table, parse_align
 
 
 class FormatTableTests(unittest.TestCase):
@@ -102,12 +102,28 @@ class FormatTableTests(unittest.TestCase):
     def test_narrow_centered_column_fits_the_marker(self):
         self.check_table(["|x|", "|:-:|"], ["|   x   |", "| :---: |"])
 
-    def test_short_and_long_rows_extend_to_same_width(self):
+    def test_short_rows_gain_empty_cells(self):
         self.check_table(
-            ["a|b", "---|---:", "|s|", "||z|third|"],
-            ["| a   |    b |       |", "| --- | ---: | ----- |",
-             "| s   |      |       |", "|     |    z | third |"],
+            ["a|b|c", "---|---:|---", "|s|", "||z|", "|1|2|3|"],
+            ["| a   |    b | c   |", "| --- | ---: | --- |",
+             "| s   |      |     |", "|     |    z |     |",
+             "| 1   |    2 | 3   |"],
         )
+
+    def test_row_longer_than_header_is_refused_and_named(self):
+        lines = ["a|b", "---|---", "|1|2|", "|1|2|third|"]
+        with self.assertRaises(RowTooLongError) as caught:
+            format_table(lines)
+        self.assertIsInstance(caught.exception, ValueError)
+        self.assertEqual(caught.exception.row, 3)
+        self.assertEqual(
+            str(caught.exception),
+            "line 4 of the table has 3 cells, but the header has only 2",
+        )
+
+    def test_row_with_an_empty_extra_cell_is_refused(self):
+        with self.assertRaises(RowTooLongError):
+            format_table(["a|b", "---|---", "|1|2||"])
 
     def test_escaped_pipes_and_outer_pipes(self):
         self.check_table(
