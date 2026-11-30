@@ -11,6 +11,7 @@ from . import __version__
 from .format import (
     HEADER_CASES,
     RowTooLongError,
+    check_compact,
     check_header_case,
     check_max_width,
     check_min_width,
@@ -38,14 +39,15 @@ def format_text(
     sort=None,
     reverse=False,
     header_case=None,
+    compact=False,
 ):
     """Return text with every pipe table formatted and all else untouched.
 
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width, min_width, sort, reverse and header_case, if given, are passed
-    on to format_table for every table.
+    max_width, min_width, sort, reverse, header_case and compact, if given,
+    are passed on to format_table for every table.
 
     A table row with more cells than its header raises ValueError, whose
     message gives the row's line number in text.
@@ -55,6 +57,7 @@ def format_text(
     check_sort(sort)
     check_reverse(reverse, sort)
     check_header_case(header_case)
+    check_compact(compact, min_width)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -74,6 +77,7 @@ def format_text(
                 sort=sort,
                 reverse=reverse,
                 header_case=header_case,
+                compact=compact,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -178,6 +182,12 @@ def main(argv=None):
         help="make every column at least N columns wide",
     )
     parser.add_argument(
+        "--compact",
+        action="store_true",
+        help="write tables without padding: one space around each cell, "
+        "and ---, :--, --: or :-: in the alignment row",
+    )
+    parser.add_argument(
         "--sort",
         type=_positive,
         metavar="N",
@@ -219,6 +229,8 @@ def main(argv=None):
             f"--min-width {args.min_width} is greater than "
             f"--max-width {args.max_width}"
         )
+    if args.compact and args.min_width is not None:
+        parser.error("--compact cannot be combined with --min-width")
     if len(args.files) > 1 and not (args.check or args.write):
         parser.error("several files need --check or --write")
 
@@ -241,6 +253,7 @@ def main(argv=None):
                 sort=args.sort,
                 reverse=args.reverse,
                 header_case=args.header_case,
+                compact=args.compact,
             )
             if args.check:
                 if result != text:

@@ -190,6 +190,12 @@ class RowTooLongError(ValueError):
         super().__init__(f"line {row + 1} of the table {self.detail}")
 
 
+def check_compact(compact, min_width=None):
+    """Raise ValueError when compact is asked for together with min_width."""
+    if compact and min_width is not None:
+        raise ValueError("compact cannot be combined with min width")
+
+
 def format_table(
     lines: list[str],
     align=None,
@@ -199,6 +205,7 @@ def format_table(
     sort=None,
     reverse=False,
     header_case=None,
+    compact=False,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -225,6 +232,11 @@ def format_table(
     rewritten in that case as change_case does, before max_width cuts them.
     The other rows keep their text. Any other value raises ValueError.
 
+    With compact, no cell is padded: each is written as it is with one space
+    on either side, and the delimiter row's cells are "---", ":--", "--:" or
+    ":-:" as the column's alignment says. Compact with min_width raises
+    ValueError, since the two ask for opposite things.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
@@ -233,6 +245,7 @@ def format_table(
     check_sort(sort)
     check_reverse(reverse, sort)
     check_header_case(header_case)
+    check_compact(compact, min_width)
     rows = [_split_row(line) for line in lines]
     markers = rows[1]
     column_count = len(rows[0])
@@ -261,6 +274,9 @@ def format_table(
     for column, marker in enumerate(markers):
         left = ":" if marker.startswith(":") else ""
         right = ":" if marker.endswith(":") else ""
+        if compact:
+            markers[column] = (left or "-") + "-" + (right or "-")
+            continue
         narrowest = max(3 + len(left) + len(right), min_width or 0)
         width = max(narrowest, max(display_width(row[column]) for row in data))
         markers[column] = left + "-" * (width - len(left) - len(right)) + right

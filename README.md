@@ -219,6 +219,38 @@ becomes
 | apple     |       1.20 |
 ```
 
+Write tables without padding:
+
+```sh
+python3 -m mdtable --compact notes.md
+```
+
+`--compact` writes every table with no padding: each cell is its own text
+with one space on either side, whatever the width of the other cells in its
+column, and the alignment row's cells are exactly `---`, `:--`, `--:` or
+`:-:`, as the column's alignment says. An empty cell is written as the two
+spaces between its pipes. It combines with `--align`, `--max-width`, `--sort`,
+`--reverse`, `--header-case`, `--check` (a padded table is then not
+formatted), `--diff` and `--write`. `--compact` and `--min-width` ask for
+opposite things, so giving both is wrong usage (exit code 2). Without
+`--compact` the output is padded as before. With `--compact`, this table
+
+```markdown
+| Item       |  Qty  |
+| :--------- | :---: |
+| Watermelon |   2   |
+| Fig        | 12000 |
+```
+
+becomes
+
+```markdown
+| Item | Qty |
+| :-- | :-: |
+| Watermelon | 2 |
+| Fig | 12000 |
+```
+
 Format files in place:
 
 ```sh
