@@ -269,6 +269,16 @@ becomes
 | apple     |       1.20 |
 ```
 
+`--upper-header` is a short way to write `--header-case upper`:
+
+```sh
+python3 -m mdtable --upper-header notes.md
+```
+
+It takes no value and does just what `--header-case upper` does, with the
+same options. Given together with `--header-case`, `--upper-header` wins:
+`--upper-header --header-case lower` writes the headers in upper case.
+
 Write tables without padding:
 
 ```sh
