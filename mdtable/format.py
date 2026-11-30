@@ -441,7 +441,7 @@ def format_table(
     check_header_case(header_case)
     check_compact(compact, min_width)
     check_columns(columns)
-    rows =[_split_row(line) for line in lines]
+    rows = [_split_row(line) for line in lines]
     if strip:
         rows = [[cell.strip() for cell in row] for row in rows]
     markers = rows[1]
