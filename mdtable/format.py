@@ -106,6 +106,16 @@ def check_truncate(length):
         )
 
 
+def check_max_rows(count):
+    """Raise ValueError unless count is None or an integer that is 0 or more."""
+    if count is None:
+        return
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ValueError(
+            f"max rows must be an integer that is 0 or more, not {count!r}"
+        )
+
+
 def truncate_chars(cell: str, length: int) -> str:
     """Return cell cut to length characters, the last of them an ellipsis.
 
@@ -388,6 +398,7 @@ def format_table(
     truncate=None,
     sort_desc=None,
     strip_code=False,
+    max_rows=None,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -486,6 +497,16 @@ def format_table(
     This is done before anything else, strip included, so every other option
     and the column widths see the cells without those backticks.
 
+    With max_rows, an integer that is 0 or more, only the first max_rows
+    body rows are written, so the result can have fewer lines than lines; a
+    table with no more body rows than that is unchanged, and 0 leaves the
+    header and the delimiter row alone. The rows are counted as they are
+    written: after drop_empty_rows, transpose and sort, so with sort they are
+    the smallest (or largest) max_rows rows. The column widths and
+    number_rows see only the rows kept. A row with more cells than the
+    header is still refused, kept or not. Anything but such an integer
+    raises ValueError.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
@@ -500,6 +521,7 @@ def format_table(
     check_header_case(header_case)
     check_compact(compact, min_width)
     check_columns(columns)
+    check_max_rows(max_rows)
     rows = [_split_row(line) for line in lines]
     if strip_code:
         for row in (rows[0], *rows[2:]):
@@ -537,6 +559,8 @@ def format_table(
             markers[column] = ALIGNMENTS[name]
     if sort is not None and sort <= column_count:
         rows[2:] = sort_rows(rows[2:], sort - 1, reverse)
+    if max_rows is not None:
+        del rows[2 + max_rows:]
     if header_case is not None:
         rows[0] = [change_case(cell, header_case) for cell in rows[0]]
     data = [rows[0], *rows[2:]]

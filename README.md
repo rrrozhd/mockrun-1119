@@ -634,6 +634,45 @@ becomes
 | 東京タワー | 東京都港区芝公園に… |
 ```
 
+Keep only the first 2 body rows of every table:
+
+```sh
+python3 -m mdtable --max-rows 2 notes.md
+```
+
+`--max-rows N` writes every table of the input with its header, its alignment
+row and only its first `N` body rows; the rows after them are left out. A
+table with `N` body rows or fewer is unchanged, and `--max-rows 0` leaves
+only the header and the alignment row. The lines around the table are
+untouched. `N` must be a whole number that is 0 or more; anything else, such
+as `-1` or `two`, is wrong usage (exit code 2). The rows are counted as they
+are written, so after `--drop-empty-rows` has left some out, after
+`--transpose`, and after `--sort` or `--sort-desc` has ordered them:
+`--sort-desc 2 --max-rows 3` gives the three rows with the largest second
+column. The columns are as wide as the cells kept, and `--number-rows`
+numbers the rows kept. A row with more cells than the header is still
+refused, also one that would be left out. It combines with the other
+options, `--tabs`, `--check` (a table with more than `N` body rows is then
+not formatted), `--diff` and `--write` among them. Without `--max-rows` the
+output is as before. With `--max-rows 2`, this table
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| Fig | 12000 |
+| Apple | 14 |
+```
+
+becomes
+
+```markdown
+| Item       |   Qty |
+| ---------- | ----: |
+| Watermelon |     2 |
+| Fig        | 12000 |
+```
+
 Turn tab-separated data into a table:
 
 ```sh
@@ -866,6 +905,8 @@ After:
 - `--columns` removes the other columns for good: formatting the result
   again does not bring them back, and running it twice with the same list
   takes the columns of what the first run left.
+- `--max-rows` removes the other rows for good: formatting the result again
+  does not bring them back.
 - `--transpose` drops the columns' alignments for good: transposing the
   result again brings the rows and columns back, but not the alignments.
 - A table inside a block quote (lines starting with `>`) is left as it is,
