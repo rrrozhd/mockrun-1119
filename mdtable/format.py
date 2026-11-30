@@ -256,6 +256,15 @@ def _starts_block(cell: str) -> bool:
     return bool(_BLOCK_START.match(cell))
 
 
+def is_empty_row(line: str) -> bool:
+    """Say whether every cell of the table row line is empty.
+
+    A cell is empty when it holds nothing or only white space of any kind. A
+    line with no cell at all counts as empty too.
+    """
+    return not any(cell.strip() for cell in _split_row(line))
+
+
 def check_compact(compact, min_width=None):
     """Raise ValueError when compact is asked for together with min_width."""
     if compact and min_width is not None:
@@ -274,6 +283,7 @@ def format_table(
     compact=False,
     outer_pipes=True,
     strip=False,
+    drop_empty_rows=False,
     columns=None,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
@@ -320,6 +330,12 @@ def format_table(
     ideographic space, for one. This is done first, so sorting, max_width and
     the column widths see the stripped cells. Spaces inside a cell are kept.
 
+    With drop_empty_rows, a body row whose cells are all empty (see
+    is_empty_row) is left out, so the result can have fewer lines than lines.
+    The header and the delimiter row are always kept. A row with more cells
+    than the header is still refused, empty or not. A row is judged by all
+    its cells, before columns chooses among them.
+
     With columns, a list of 1-based column numbers, the table is written
     with only those columns, in the order the list gives them; a number given
     twice gives its column twice. Each kept column brings its alignment with
@@ -347,6 +363,8 @@ def format_table(
     for index, row in enumerate(rows):
         if len(row) > column_count:
             raise RowTooLongError(index, len(row), column_count)
+    if drop_empty_rows:
+        rows[2:] = [row for row in rows[2:] if any(cell.strip() for cell in row)]
     markers.extend(["---"] * (column_count - len(markers)))
     for row in rows[2:]:
         row.extend([""] * (column_count - len(row)))

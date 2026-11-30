@@ -20,6 +20,7 @@ from .format import (
     check_reverse,
     check_sort,
     format_table,
+    is_empty_row,
     parse_align,
     parse_columns,
 )
@@ -53,6 +54,7 @@ def format_text(
     compact=False,
     outer_pipes=True,
     strip=False,
+    drop_empty_rows=False,
     columns=None,
     stats=None,
 ):
@@ -62,8 +64,10 @@ def format_text(
     alignment of every table's columns, from the first one on.
 
     max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
-    strip and columns, if given, are passed on to format_table for every
-    table.
+    strip, drop_empty_rows and columns, if given, are passed on to
+    format_table for every table. A body row that drop_empty_rows leaves out
+    goes with its line ending, so the lines around the table stay where they
+    were.
 
     stats, if given, is a list of two numbers: the number of tables found in
     text is added to the first and the number of those whose lines formatting
@@ -86,7 +90,9 @@ def format_text(
     endings = [part[len(body):] + "\n" for part, body in zip(parts, bodies)]
     endings[-1] = endings[-1][:-1]  # nothing follows the last newline
     found = changed = 0
-    for start, end in find_tables(bodies):
+    removed = 0  # lines dropped from the tables before this one
+    for first, last in find_tables(bodies):
+        start, end = first - removed, last - removed
         # format_table drops leading spaces; put the header's back so a table
         # nested under a list item stays in it.
         header = bodies[start]
@@ -103,17 +109,29 @@ def format_text(
                 compact=compact,
                 outer_pipes=outer_pipes,
                 strip=strip,
+                drop_empty_rows=drop_empty_rows,
                 columns=columns,
             )
         except RowTooLongError as error:
             raise ValueError(
-                f"line {start + error.row + 1}: table row {error.detail}"
+                f"line {first + error.row + 1}: table row {error.detail}"
             ) from None
         except NoSuchColumnError as error:
-            raise ValueError(f"line {start + 1}: table {error.detail}") from None
+            raise ValueError(f"line {first + 1}: table {error.detail}") from None
         rows = [indent + row for row in rows]
         found += 1
         changed += rows != bodies[start:end]
+        if len(rows) < end - start:
+            # Rows were dropped: their endings go too, but the table's last
+            # line ends as it did, so a file's last line keeps its ending.
+            kept = [
+                endings[index]
+                for index in range(start, end)
+                if index < start + 2 or not is_empty_row(bodies[index])
+            ]
+            kept[-1] = endings[end - 1]
+            endings[start:end] = kept
+            removed += end - start - len(rows)
         bodies[start:end] = rows
     if stats is not None:
         stats[0] += found
@@ -253,6 +271,12 @@ def main(argv=None):
         "such as no-break spaces, before the columns are lined up",
     )
     parser.add_argument(
+        "--drop-empty-rows",
+        action="store_true",
+        help="leave out every body row whose cells are all empty; the "
+        "header and the alignment row are always kept",
+    )
+    parser.add_argument(
         "--sort",
         type=_positive,
         metavar="N",
@@ -360,6 +384,7 @@ def main(argv=None):
                 compact=args.compact,
                 outer_pipes=not args.no_outer_pipes,
                 strip=args.strip,
+                drop_empty_rows=args.drop_empty_rows,
                 columns=args.columns,
             )
             if args.end_of_line is not None:

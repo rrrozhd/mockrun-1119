@@ -343,6 +343,41 @@ becomes
 | Fig        | 12000 |
 ```
 
+Leave out the rows that hold nothing:
+
+```sh
+python3 -m mdtable --drop-empty-rows notes.md
+```
+
+`--drop-empty-rows` leaves out every body row whose cells are all empty or
+hold only white space, in every table of the input. A row with anything in
+any cell is kept, and so are the header and the alignment row, always: a
+table whose body rows are all empty is left with those two. The lines around
+the table are untouched. A row with more cells than the header is still
+refused, empty or not. With `--columns`, a row is judged by all its cells as
+they are in the input, not only by the columns kept. It combines with the other options, `--tabs`,
+`--check` (a table with such a row is then not formatted), `--diff` and
+`--write` among them. Without `--drop-empty-rows` the output is as before.
+With `--drop-empty-rows`, this table
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| | |
+| Fig | |
+|   |   |
+```
+
+becomes
+
+```markdown
+| Item       |  Qty |
+| ---------- | ---: |
+| Watermelon |    2 |
+| Fig        |      |
+```
+
 Keep only some of the columns of every table:
 
 ```sh
