@@ -19,6 +19,7 @@ from .format import (
     check_min_width,
     check_reverse,
     check_sort,
+    check_sort_desc,
     check_truncate,
     format_table,
     is_empty_row,
@@ -60,6 +61,7 @@ def format_text(
     number_rows=False,
     transpose=False,
     truncate=None,
+    sort_desc=None,
     stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
@@ -68,8 +70,9 @@ def format_text(
     alignment of every table's columns, from the first one on.
 
     max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
-    strip, drop_empty_rows, columns, number_rows, transpose and truncate, if
-    given, are passed on to format_table for every table. A body row that drop_empty_rows
+    strip, drop_empty_rows, columns, number_rows, transpose, truncate and
+    sort_desc, if given, are passed on to format_table for every table. A body
+    row that drop_empty_rows
     leaves out goes with its line ending, so the lines around the table stay
     where they were. A transposed table can have more or fewer lines than it
     had: its lines end as its header line did, but for the last, which ends
@@ -87,6 +90,7 @@ def format_text(
     check_min_width(min_width, max_width)
     check_sort(sort)
     check_reverse(reverse, sort)
+    check_sort_desc(sort_desc, sort, reverse)
     check_header_case(header_case)
     check_compact(compact, min_width)
     check_columns(columns)
@@ -121,6 +125,7 @@ def format_text(
                 number_rows=number_rows,
                 transpose=transpose,
                 truncate=truncate,
+                sort_desc=sort_desc,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -307,6 +312,14 @@ def main(argv=None):
         help="with --sort, put the largest first instead of the smallest",
     )
     parser.add_argument(
+        "--sort-desc",
+        type=_positive,
+        metavar="N",
+        help="sort every table's body rows by column N, counted from 1, "
+        "largest first: as numbers when every cell in the column is one, "
+        "else as text",
+    )
+    parser.add_argument(
         "--header-case",
         choices=HEADER_CASES,
         help="rewrite every table's header cells in upper, lower or title "
@@ -379,6 +392,10 @@ def main(argv=None):
         parser.error("--quiet cannot be combined with --diff")
     if args.quiet and args.stats:
         parser.error("--quiet cannot be combined with --stats")
+    if args.sort_desc is not None and args.sort is not None:
+        parser.error("--sort-desc cannot be combined with --sort")
+    if args.sort_desc is not None and args.reverse:
+        parser.error("--sort-desc cannot be combined with --reverse")
     if args.reverse and args.sort is None:
         parser.error("--reverse needs --sort")
     if (
@@ -426,6 +443,7 @@ def main(argv=None):
                 number_rows=args.number_rows,
                 transpose=args.transpose,
                 truncate=args.truncate,
+                sort_desc=args.sort_desc,
             )
             if args.end_of_line is not None:
                 result = set_line_endings(result, args.end_of_line)
