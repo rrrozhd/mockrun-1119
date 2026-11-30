@@ -43,6 +43,7 @@ def format_text(
     compact=False,
     outer_pipes=True,
     strip=False,
+    stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
 
@@ -51,6 +52,10 @@ def format_text(
 
     max_width, min_width, sort, reverse, header_case, compact, outer_pipes
     and strip, if given, are passed on to format_table for every table.
+
+    stats, if given, is a list of two numbers: the number of tables found in
+    text is added to the first and the number of those whose lines formatting
+    changed to the second. It is left as it was when ValueError is raised.
 
     A table row with more cells than its header raises ValueError, whose
     message gives the row's line number in text.
@@ -66,6 +71,7 @@ def format_text(
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
     endings = [part[len(body):] + "\n" for part, body in zip(parts, bodies)]
     endings[-1] = endings[-1][:-1]  # nothing follows the last newline
+    found = changed = 0
     for start, end in find_tables(bodies):
         # format_table drops leading spaces; put the header's back so a table
         # nested under a list item stays in it.
@@ -88,7 +94,13 @@ def format_text(
             raise ValueError(
                 f"line {start + error.row + 1}: table row {error.detail}"
             ) from None
-        bodies[start:end] = [indent + row for row in rows]
+        rows = [indent + row for row in rows]
+        found += 1
+        changed += rows != bodies[start:end]
+        bodies[start:end] = rows
+    if stats is not None:
+        stats[0] += found
+        stats[1] += changed
     return "".join(body + ending for body, ending in zip(bodies, endings))
 
 
@@ -241,10 +253,18 @@ def main(argv=None):
         help="read tab-separated lines instead of Markdown and print them "
         "as one table, the first line as its header",
     )
+    parser.add_argument(
+        "--stats",
+        action="store_true",
+        help="when done, print to stderr how many tables were found and how "
+        "many of them formatting changed",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
     if args.tabs and (args.check or args.write):
         parser.error("--tabs cannot be combined with --check or --write")
+    if args.tabs and args.stats:
+        parser.error("--tabs cannot be combined with --stats")
     if args.write and not args.files:
         parser.error("--write needs at least one FILE")
     if args.diff and not args.check:
@@ -270,6 +290,7 @@ def main(argv=None):
         parser.error("several files need --check or --write")
 
     status = 0
+    stats = [0, 0] if args.stats else None
     for path in args.files or [None]:
         name = path or "stdin"
         try:
@@ -280,10 +301,12 @@ def main(argv=None):
                     data = handle.read()
             # Bytes in and out: text mode would rewrite line endings.
             text = data.decode("utf-8")
+            options = {} if args.tabs else {"stats": stats}
             convert = tsv_to_table if args.tabs else format_text
             result = convert(
                 text,
                 args.align,
+                **options,
                 max_width=args.max_width,
                 min_width=args.min_width,
                 sort=args.sort,
@@ -325,4 +348,8 @@ def main(argv=None):
         except OSError as error:
             print(f"mdtable: {name}: {error.strerror}", file=sys.stderr)
             status = 2
+    if stats is not None:
+        found, changed = stats
+        noun = "table" if found == 1 else "tables"
+        print(f"mdtable: {found} {noun} found, {changed} changed", file=sys.stderr)
     return status
