@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from decimal import Decimal
 
 ELLIPSIS = "\u2026"
 
@@ -92,6 +93,30 @@ def truncate(cell: str, max_width: int) -> str:
     return kept + ELLIPSIS
 
 
+_NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
+
+
+def check_sort(sort):
+    """Raise ValueError unless sort is None or a positive integer."""
+    if sort is None:
+        return
+    if isinstance(sort, bool) or not isinstance(sort, int) or sort < 1:
+        raise ValueError(f"sort column must be a positive integer, not {sort!r}")
+
+
+def sort_rows(rows: list[list[str]], column: int) -> list[list[str]]:
+    """Return rows ordered by the cell at index column, smallest first.
+
+    The cells are compared as numbers when every one of them is a number
+    (digits with an optional sign, decimal point and exponent), and as text,
+    by code point, otherwise. Rows that compare equal keep their order.
+    """
+    cells = [row[column] for row in rows]
+    if all(_NUMBER.fullmatch(cell) for cell in cells):
+        return sorted(rows, key=lambda row: Decimal(row[column]))
+    return sorted(rows, key=lambda row: row[column])
+
+
 ALIGNMENTS = {"left": ":---", "right": "---:", "center": ":---:", "centre": ":---:"}
 
 
@@ -127,7 +152,7 @@ class RowTooLongError(ValueError):
 
 
 def format_table(
-    lines: list[str], align=None, *, max_width=None, min_width=None
+    lines: list[str], align=None, *, max_width=None, min_width=None, sort=None
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -144,11 +169,17 @@ def format_table(
     when all its cells are shorter; a column already wider is unchanged. A
     min_width greater than max_width raises ValueError.
 
+    With sort, a 1-based column number, the body rows are ordered by their
+    cell in that column as sort_rows does, on the cells as they are before
+    max_width cuts them. A table with fewer columns than sort keeps its rows
+    in their order.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
     check_max_width(max_width)
     check_min_width(min_width, max_width)
+    check_sort(sort)
     rows = [_split_row(line) for line in lines]
     markers = rows[1]
     column_count = len(rows[0])
@@ -163,9 +194,12 @@ def format_table(
             )
         if column < column_count:
             markers[column] = ALIGNMENTS[name]
+    for row in rows[2:]:
+        row.extend([""] * (column_count - len(row)))
+    if sort is not None and sort <= column_count:
+        rows[2:] = sort_rows(rows[2:], sort - 1)
     data = [rows[0], *rows[2:]]
     for row in data:
-        row.extend([""] * (column_count - len(row)))
         if max_width is not None:
             row[:] = [truncate(cell, max_width) for cell in row]
 

@@ -32,6 +32,35 @@ Check whether files are already formatted, without writing anything:
 python3 -m mdtable --check notes.md docs/*.md
 ```
 
+Show what formatting would change, still without writing anything:
+
+```sh
+python3 -m mdtable --check --diff notes.md docs/*.md
+```
+
+`--diff` goes with `--check`; on its own it is wrong usage (exit code 2). For
+each input that is not formatted it prints a unified diff to stdout, from the
+input as it is to its formatted form, with the file's name (or `stdin`) in
+both header lines. Formatted inputs print nothing. The "is not formatted"
+lines still go to stderr and the exit codes are those of `--check`. The diff
+shows the result of the other options, such as `--align` and `--max-width`.
+Line endings are kept as they are, and a last line without a newline is
+marked with `\ No newline at end of file`. For example:
+
+```diff
+--- notes.md
++++ notes.md
+@@ -1,5 +1,5 @@
+ # Stock
+ 
+-|Fruit|Count|
+-|---|--:|
+-|Apple|14|
++| Fruit | Count |
++| ----- | ----: |
++| Apple |    14 |
+```
+
 Print the version:
 
 ```sh
@@ -97,6 +126,43 @@ becomes
 | ---------- | -------: |
 | Watermelon |        2 |
 | Fig        |    12000 |
+```
+
+Sort the rows of every table by its second column:
+
+```sh
+python3 -m mdtable --sort 2 notes.md
+```
+
+`--sort N` orders each table's body rows by their cell in column `N`, counted
+from 1, smallest first. The header and the alignment row stay on top. When
+every body cell in that column is a number (digits with an optional sign,
+decimal point and exponent, such as `12`, `-3.5` or `1e3`), the rows are
+ordered by value; otherwise, also when one cell is empty or carries a unit or
+a thousands separator, they are ordered as text, character by character, so
+upper case comes before lower case. Rows whose cells are equal keep their
+order. A table with fewer than `N` columns is formatted but its rows are not
+reordered. `N` must be a positive whole number; anything else is wrong usage
+(exit code 2). It combines with `--align`, `--max-width` (the rows are ordered
+by the whole cell, not the cut one), `--min-width`, `--check` (a table whose rows are out of
+order is not formatted) and `--write`. With `--sort 2`, this table
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| Fig | 12000 |
+| Apple | 14 |
+```
+
+becomes
+
+```markdown
+| Item       |   Qty |
+| ---------- | ----: |
+| Watermelon |     2 |
+| Apple      |    14 |
+| Fig        | 12000 |
 ```
 
 Format files in place:

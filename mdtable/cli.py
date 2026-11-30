@@ -1,6 +1,7 @@
 """Command line: read Markdown, line up its pipe tables, write it back."""
 
 import argparse
+import difflib
 import os
 import shutil
 import sys
@@ -11,6 +12,7 @@ from .format import (
     RowTooLongError,
     check_max_width,
     check_min_width,
+    check_sort,
     format_table,
     parse_align,
 )
@@ -24,20 +26,21 @@ def _align(value):
         raise argparse.ArgumentTypeError(str(error))
 
 
-def format_text(text, align=None, *, max_width=None, min_width=None):
+def format_text(text, align=None, *, max_width=None, min_width=None, sort=None):
     """Return text with every pipe table formatted and all else untouched.
 
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width and min_width, if given, are passed on to format_table for
-    every table.
+    max_width, min_width and sort, if given, are passed on to format_table
+    for every table.
 
     A table row with more cells than its header raises ValueError, whose
     message gives the row's line number in text.
     """
     check_max_width(max_width)
     check_min_width(min_width, max_width)
+    check_sort(sort)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -50,7 +53,11 @@ def format_text(text, align=None, *, max_width=None, min_width=None):
         indent = header[: len(header) - len(header.lstrip(" "))]
         try:
             rows = format_table(
-                bodies[start:end], align, max_width=max_width, min_width=min_width
+                bodies[start:end],
+                align,
+                max_width=max_width,
+                min_width=min_width,
+                sort=sort,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -79,7 +86,33 @@ def _replace(path, data):
         raise
 
 
-def _width(value):
+def _lines(text):
+    """Split text after each "\n" only, so a "\r" stays with its line."""
+    lines = text.split("\n")
+    last = lines.pop()
+    lines = [line + "\n" for line in lines]
+    if last:
+        lines.append(last)
+    return lines
+
+
+def unified_diff(text, result, name):
+    """Return a unified diff that turns text into result, both called name.
+
+    A last line with no newline is followed by the usual marker line, so the
+    diff stays one line per line.
+    """
+    output = []
+    for line in difflib.unified_diff(
+        _lines(text), _lines(result), fromfile=name, tofile=name
+    ):
+        output.append(line)
+        if not line.endswith("\n"):
+            output.append("\n\\ No newline at end of file\n")
+    return "".join(output)
+
+
+def _positive(value):
     try:
         number = int(value)
     except ValueError:
@@ -111,16 +144,29 @@ def main(argv=None):
         help="rewrite each FILE in place and print the ones that changed",
     )
     parser.add_argument(
+        "--diff",
+        action="store_true",
+        help="with --check, print a unified diff of what formatting would "
+        "change in each input that is not formatted",
+    )
+    parser.add_argument(
         "--max-width",
-        type=_width,
+        type=_positive,
         metavar="N",
         help="cut cells wider than N columns, ending them with an ellipsis",
     )
     parser.add_argument(
         "--min-width",
-        type=_width,
+        type=_positive,
         metavar="N",
         help="make every column at least N columns wide",
+    )
+    parser.add_argument(
+        "--sort",
+        type=_positive,
+        metavar="N",
+        help="sort every table's body rows by column N, counted from 1: as "
+        "numbers when every cell in the column is one, else as text",
     )
     parser.add_argument(
         "--align",
@@ -133,6 +179,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.write and not args.files:
         parser.error("--write needs at least one FILE")
+    if args.diff and not args.check:
+        parser.error("--diff needs --check")
     if (
         args.min_width is not None
         and args.max_width is not None
@@ -161,10 +209,19 @@ def main(argv=None):
                 args.align,
                 max_width=args.max_width,
                 min_width=args.min_width,
+                sort=args.sort,
             )
             if args.check:
                 if result != text:
                     print(f"mdtable: {name} is not formatted", file=sys.stderr)
+                    if args.diff:
+                        # Bytes, as for --write: line endings and any file
+                        # name are printed as they are.
+                        sys.stdout.buffer.write(
+                            unified_diff(text, result, name).encode(
+                                "utf-8", "surrogateescape"
+                            )
+                        )
                     status = max(status, 1)
             elif args.write:
                 if result != text:
