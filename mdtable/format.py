@@ -286,6 +286,7 @@ def format_table(
     drop_empty_rows=False,
     columns=None,
     number_rows=False,
+    transpose=False,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -353,6 +354,16 @@ def format_table(
     columns still count the table's own columns, and header_case and
     max_width leave it alone; min_width widens it like any other.
 
+    With transpose, the table's rows and columns change places: the header
+    row becomes the first column, and the first column the header row, so a
+    table of n columns and m body rows comes out with m + 1 columns and n - 1
+    body rows, and the result can have more or fewer lines than lines. The
+    alignments belonged to the old columns and go: every new column's
+    delimiter cell is plain dashes. This is done right after columns, on the
+    rows drop_empty_rows left, so align, sort, header_case, max_width and the
+    rest see the transposed table: align's entries and sort's number count
+    its columns, and header_case changes its header, the old first column.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
@@ -383,6 +394,11 @@ def format_table(
         rows = [[row[column - 1] for column in columns] for row in rows]
         markers = rows[1]
         column_count = len(columns)
+    if transpose and column_count:
+        turned = [list(cells) for cells in zip(rows[0], *rows[2:])]
+        column_count = len(rows) - 1
+        rows = [turned[0], ["---"] * column_count, *turned[1:]]
+        markers = rows[1]
     for column, name in enumerate(align or []):
         if name not in ALIGNMENTS:
             raise ValueError(

@@ -470,6 +470,49 @@ and with `--columns 3,1`
 | small | Fig        |
 ```
 
+Swap the rows and columns of every table:
+
+```sh
+python3 -m mdtable --transpose notes.md
+```
+
+`--transpose` turns every table of the input on its side: the header row
+becomes the first column, and the first column becomes the header row. A
+table with 3 columns and 2 body rows comes out with 3 columns and 2 body rows
+the other way round: one column for the header and one for each body row, and
+one row for each column. The table can so take more or fewer lines than it
+did; the lines around it are untouched. A row with fewer cells than the
+header is first filled up with empty cells, and one with more is still
+refused. The alignments belonged to the old columns, so they are not kept:
+every column of the new table has plain dashes in its alignment row. It is
+done after `--strip`, `--drop-empty-rows` and `--columns`, which choose what
+is transposed, and before the other options, which see the new table: the
+entries of `--align` and the number of `--sort` count its columns,
+`--header-case` changes its header (the old first column), and
+`--number-rows` numbers its rows. It combines with `--max-width`,
+`--min-width`, `--compact`, `--no-outer-pipes`, `--tabs`, `--diff` and
+`--write` too. Every run transposes, also a table that was transposed before
+(which turns it back, without its alignments), so with `--check` nearly every
+input that holds a table is reported as not formatted, and `--write` is to be
+run once. Without `--transpose` the output is as before. With `--transpose`,
+this table
+
+```markdown
+| Item | Qty | Note |
+|---|--:|---|
+| Watermelon | 2 | red |
+| Fig | 12000 | small |
+```
+
+becomes
+
+```markdown
+| Item | Watermelon | Fig   |
+| ---- | ---------- | ----- |
+| Qty  | 2          | 12000 |
+| Note | red        | small |
+```
+
 Turn tab-separated data into a table:
 
 ```sh
@@ -695,6 +738,8 @@ After:
 - `--columns` removes the other columns for good: formatting the result
   again does not bring them back, and running it twice with the same list
   takes the columns of what the first run left.
+- `--transpose` drops the columns' alignments for good: transposing the
+  result again brings the rows and columns back, but not the alignments.
 - A table inside a block quote (lines starting with `>`) is left as it is,
   and `--check` does not report it.
 
