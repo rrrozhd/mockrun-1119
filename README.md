@@ -143,7 +143,7 @@ a thousands separator, they are ordered as text, character by character, so
 upper case comes before lower case. Rows whose cells are equal keep their
 order. A table with fewer than `N` columns is formatted but its rows are not
 reordered. `N` must be a positive whole number; anything else is wrong usage
-(exit code 2). It combines with `--align`, `--max-width` (the rows are ordered
+(exit code 2). It combines with `--reverse`, `--align`, `--max-width` (the rows are ordered
 by the whole cell, not the cut one), `--min-width`, `--check` (a table whose rows are out of
 order is not formatted) and `--write`. With `--sort 2`, this table
 
@@ -163,6 +163,26 @@ becomes
 | Watermelon |     2 |
 | Apple      |    14 |
 | Fig        | 12000 |
+```
+
+Sort the other way round, largest first:
+
+```sh
+python3 -m mdtable --sort 2 --reverse notes.md
+```
+
+`--reverse` goes with `--sort`; on its own it is wrong usage (exit code 2).
+The rows are compared exactly as `--sort` compares them, as numbers or as
+text, and written largest first. Rows whose cells are equal still keep their
+order, and the header and the alignment row stay on top. With
+`--sort 2 --reverse`, the table above becomes
+
+```markdown
+| Item       |   Qty |
+| ---------- | ----: |
+| Fig        | 12000 |
+| Apple      |    14 |
+| Watermelon |     2 |
 ```
 
 Format files in place:

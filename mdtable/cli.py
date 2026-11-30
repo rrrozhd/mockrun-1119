@@ -12,6 +12,7 @@ from .format import (
     RowTooLongError,
     check_max_width,
     check_min_width,
+    check_reverse,
     check_sort,
     format_table,
     parse_align,
@@ -26,14 +27,16 @@ def _align(value):
         raise argparse.ArgumentTypeError(str(error))
 
 
-def format_text(text, align=None, *, max_width=None, min_width=None, sort=None):
+def format_text(
+    text, align=None, *, max_width=None, min_width=None, sort=None, reverse=False
+):
     """Return text with every pipe table formatted and all else untouched.
 
     align, if given, is a list of "left", "right" or "center" that sets the
     alignment of every table's columns, from the first one on.
 
-    max_width, min_width and sort, if given, are passed on to format_table
-    for every table.
+    max_width, min_width, sort and reverse, if given, are passed on to
+    format_table for every table.
 
     A table row with more cells than its header raises ValueError, whose
     message gives the row's line number in text.
@@ -41,6 +44,7 @@ def format_text(text, align=None, *, max_width=None, min_width=None, sort=None):
     check_max_width(max_width)
     check_min_width(min_width, max_width)
     check_sort(sort)
+    check_reverse(reverse, sort)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -58,6 +62,7 @@ def format_text(text, align=None, *, max_width=None, min_width=None, sort=None):
                 max_width=max_width,
                 min_width=min_width,
                 sort=sort,
+                reverse=reverse,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -169,6 +174,11 @@ def main(argv=None):
         "numbers when every cell in the column is one, else as text",
     )
     parser.add_argument(
+        "--reverse",
+        action="store_true",
+        help="with --sort, put the largest first instead of the smallest",
+    )
+    parser.add_argument(
         "--align",
         type=_align,
         metavar="LIST",
@@ -181,6 +191,8 @@ def main(argv=None):
         parser.error("--write needs at least one FILE")
     if args.diff and not args.check:
         parser.error("--diff needs --check")
+    if args.reverse and args.sort is None:
+        parser.error("--reverse needs --sort")
     if (
         args.min_width is not None
         and args.max_width is not None
@@ -210,6 +222,7 @@ def main(argv=None):
                 max_width=args.max_width,
                 min_width=args.min_width,
                 sort=args.sort,
+                reverse=args.reverse,
             )
             if args.check:
                 if result != text:
