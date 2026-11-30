@@ -368,6 +368,21 @@ become
 | Fig        | 12000 |            |
 ```
 
+Write every line with the same line ending:
+
+```sh
+python3 -m mdtable --end-of-line lf notes.md
+```
+
+`--end-of-line` takes `lf` or `crlf` and writes every line of the output with
+that ending (`\n` or `\r\n`), whatever endings the input had, inside tables
+and outside them. A last line with no ending stays without one. Any other
+value is wrong usage (exit code 2). It combines with the other options: with
+`--write` a file whose only difference is its line endings is rewritten, with
+`--check` such a file is not formatted, and `--diff` shows the lines whose
+ending would change. Without `--end-of-line` each line keeps the ending it
+had.
+
 Format files in place:
 
 ```sh

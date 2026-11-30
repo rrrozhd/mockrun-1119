@@ -92,6 +92,19 @@ def format_text(
     return "".join(body + ending for body, ending in zip(bodies, endings))
 
 
+LINE_ENDINGS = {"lf": "\n", "crlf": "\r\n"}
+
+
+def set_line_endings(text, end_of_line):
+    """Return text with every line ending written as end_of_line asks.
+
+    end_of_line is "lf" or "crlf". A "\r" that is not part of a line ending
+    is kept, and a last line with no ending stays without one.
+    """
+    ending = LINE_ENDINGS[end_of_line]
+    return text.replace("\r\n", "\n").replace("\n", ending)
+
+
 def _replace(path, data):
     """Give path new contents without ever leaving half a file behind."""
     target = os.path.realpath(path)  # rewrite a symlink's target, keep the link
@@ -235,6 +248,12 @@ def main(argv=None):
         help="read tab-separated lines instead of Markdown and print them "
         "as one table, the first line as its header",
     )
+    parser.add_argument(
+        "--end-of-line",
+        choices=sorted(LINE_ENDINGS),
+        help="write every line of the output with this line ending, "
+        "whatever the input had (default: each line keeps its own)",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
     if args.tabs and (args.check or args.write):
@@ -283,6 +302,8 @@ def main(argv=None):
                 outer_pipes=not args.no_outer_pipes,
                 strip=args.strip,
             )
+            if args.end_of_line is not None:
+                result = set_line_endings(result, args.end_of_line)
             if args.check:
                 if result != text:
                     print(f"mdtable: {name} is not formatted", file=sys.stderr)
