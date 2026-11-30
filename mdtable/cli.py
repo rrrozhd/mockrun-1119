@@ -19,6 +19,7 @@ from .format import (
     check_min_width,
     check_reverse,
     check_sort,
+    check_truncate,
     format_table,
     is_empty_row,
     parse_align,
@@ -58,6 +59,7 @@ def format_text(
     columns=None,
     number_rows=False,
     transpose=False,
+    truncate=None,
     stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
@@ -66,8 +68,8 @@ def format_text(
     alignment of every table's columns, from the first one on.
 
     max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
-    strip, drop_empty_rows, columns, number_rows and transpose, if given, are
-    passed on to format_table for every table. A body row that drop_empty_rows
+    strip, drop_empty_rows, columns, number_rows, transpose and truncate, if
+    given, are passed on to format_table for every table. A body row that drop_empty_rows
     leaves out goes with its line ending, so the lines around the table stay
     where they were. A transposed table can have more or fewer lines than it
     had: its lines end as its header line did, but for the last, which ends
@@ -88,6 +90,7 @@ def format_text(
     check_header_case(header_case)
     check_compact(compact, min_width)
     check_columns(columns)
+    check_truncate(truncate)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -117,6 +120,7 @@ def format_text(
                 columns=columns,
                 number_rows=number_rows,
                 transpose=transpose,
+                truncate=truncate,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -335,6 +339,13 @@ def main(argv=None):
         "becomes the first column and the first column the header row",
     )
     parser.add_argument(
+        "--truncate",
+        type=_positive,
+        metavar="N",
+        help="cut cells longer than N characters to their first N-1 "
+        "characters plus an ellipsis",
+    )
+    parser.add_argument(
         "--tabs",
         action="store_true",
         help="read tab-separated lines instead of Markdown and print them "
@@ -414,6 +425,7 @@ def main(argv=None):
                 columns=args.columns,
                 number_rows=args.number_rows,
                 transpose=args.transpose,
+                truncate=args.truncate,
             )
             if args.end_of_line is not None:
                 result = set_line_endings(result, args.end_of_line)

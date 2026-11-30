@@ -93,6 +93,31 @@ def truncate(cell: str, max_width: int) -> str:
     return kept + ELLIPSIS
 
 
+_cut_to_width = truncate  # format_table has an option called truncate
+
+
+def check_truncate(length):
+    """Raise ValueError unless length is None or a positive integer."""
+    if length is None:
+        return
+    if isinstance(length, bool) or not isinstance(length, int) or length < 1:
+        raise ValueError(
+            f"truncate length must be a positive integer, not {length!r}"
+        )
+
+
+def truncate_chars(cell: str, length: int) -> str:
+    """Return cell cut to length characters, the last of them an ellipsis.
+
+    A cell longer than length keeps its first length - 1 characters and ends
+    in an ellipsis; a cell of length characters or fewer is returned as it
+    is. Characters are counted, not the columns they take.
+    """
+    if len(cell) <= length:
+        return cell
+    return cell[: length - 1] + ELLIPSIS
+
+
 _NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
 
 
@@ -287,6 +312,7 @@ def format_table(
     columns=None,
     number_rows=False,
     transpose=False,
+    truncate=None,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -364,10 +390,20 @@ def format_table(
     rest see the transposed table: align's entries and sort's number count
     its columns, and header_case changes its header, the old first column.
 
+    With truncate, a positive integer, a cell longer than that many
+    characters is cut to its first truncate - 1 characters plus an ellipsis,
+    as truncate_chars does, so it is truncate characters long; a shorter
+    cell is unchanged. The header's cells are cut like the body's. It counts
+    characters where max_width counts columns, and is done where max_width
+    is, just before it: after sort and header_case, which see the whole
+    cells, and before number_rows, whose column it leaves alone. Anything
+    but a positive integer raises ValueError.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
     check_max_width(max_width)
+    check_truncate(truncate)
     check_min_width(min_width, max_width)
     check_sort(sort)
     check_reverse(reverse, sort)
@@ -412,8 +448,10 @@ def format_table(
         rows[0] = [change_case(cell, header_case) for cell in rows[0]]
     data = [rows[0], *rows[2:]]
     for row in data:
+        if truncate is not None:
+            row[:] = [truncate_chars(cell, truncate) for cell in row]
         if max_width is not None:
-            row[:] = [truncate(cell, max_width) for cell in row]
+            row[:] = [_cut_to_width(cell, max_width) for cell in row]
     if number_rows:
         rows[0].insert(0, "#")
         markers.insert(0, "---")
