@@ -415,7 +415,7 @@ becomes `foo`. A span marked by longer runs of backticks loses them the same
 way, with the one space Markdown ignores at each end of such a span, so
 ``` `` a`b `` ``` becomes ``a`b``. Backticks that close no span, or that a
 backslash escapes, are kept, and so is the text outside the spans. It is done
-before anything else, `--strip` included, so the columns are as wide as the
+before anything else but `--strip-bold`, `--strip` included, so the columns are as wide as the
 cells without their backticks, and `--sort`, `--max-width` and `--truncate`
 see those cells. It takes no value and combines with the other options,
 among them `--tabs`, `--check` (a table with inline code in a cell is then
@@ -437,6 +437,43 @@ becomes
 | ------- | ----------------------- |
 | --check | exit 1 if not formatted |
 | plain   | no code here            |
+```
+
+Remove the `**` around bold text in the cells:
+
+```sh
+python3 -m mdtable --strip-bold notes.md
+```
+
+`--strip-bold` removes the `**` markers around bold text in the cells of
+every table, header and body alike, and keeps the text: `**total**` becomes
+`total`. Bold text starts at `**` with text right after it and ends at the
+next `**` with text right before it. A third asterisk is emphasis and stays,
+so `***a***` becomes `*a*`. Asterisks that close nothing, that have a space
+where the text should be (`2 ** 3`), that a backslash escapes or that are
+inside inline code are kept, and so is the text outside the bold. It is done
+before anything else, `--strip-code` included, so the columns are as wide as
+the cells without their markers, and `--sort`, `--max-width` and `--truncate`
+see those cells. It takes no value and combines with the other options,
+among them `--tabs`, `--check` (a table with bold text in a cell is then not
+formatted), `--diff` and `--write`. Text outside the tables is untouched, and
+without `--strip-bold` the output is as before. With `--strip-bold`, this
+table
+
+```markdown
+| **Item** | Qty |
+|---|--:|
+| **Fig** jam | 2 |
+| `a**b**` | **12** |
+```
+
+becomes
+
+```markdown
+| Item     |  Qty |
+| -------- | ---: |
+| Fig jam  |    2 |
+| `a**b**` |   12 |
 ```
 
 Leave out the rows that hold nothing:
@@ -914,6 +951,10 @@ After:
   the backticks is read as Markdown afterwards: `` `*a*` `` becomes `*a*`,
   which is emphasis. The backticks are gone: formatting the result again
   does not bring them back.
+- `--strip-bold` finds bold text by its `**` and the spaces around them
+  alone, not by all of Markdown's rules, and leaves bold written with `__`
+  as it is. The markers are gone: formatting the result again does not bring
+  them back.
 - `--columns` removes the other columns for good: formatting the result
   again does not bring them back, and running it twice with the same list
   takes the columns of what the first run left.
