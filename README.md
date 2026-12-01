@@ -279,6 +279,18 @@ It takes no value and does just what `--header-case upper` does, with the
 same options. Given together with `--header-case`, `--upper-header` wins:
 `--upper-header --header-case lower` writes the headers in upper case.
 
+`--lower-header` is a short way to write `--header-case lower`:
+
+```sh
+python3 -m mdtable --lower-header notes.md
+```
+
+It takes no value and does just what `--header-case lower` does, with the
+same options: only the header cells change, the alignment row and the body
+rows keep their text. Given together with `--header-case`, `--lower-header`
+wins: `--lower-header --header-case upper` writes the headers in lower case.
+`--lower-header` together with `--upper-header` is wrong usage (exit code 2).
+
 Write tables without padding:
 
 ```sh
