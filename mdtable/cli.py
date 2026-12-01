@@ -19,6 +19,7 @@ from .format import (
     check_max_width,
     check_min_width,
     check_reverse,
+    check_skip_rows,
     check_sort,
     check_sort_desc,
     check_truncate,
@@ -66,6 +67,7 @@ def format_text(
     strip_code=False,
     max_rows=None,
     strip_bold=False,
+    skip_rows=None,
     stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
@@ -75,10 +77,10 @@ def format_text(
 
     max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
     strip, drop_empty_rows, columns, number_rows, transpose, truncate,
-    sort_desc, strip_code, max_rows and strip_bold, if given, are passed on
-    to format_table for every table. A body row that drop_empty_rows or
-    max_rows leaves out goes with its line ending, so the lines around the
-    table stay where they were. A transposed table can have more or fewer lines than it
+    sort_desc, strip_code, max_rows, strip_bold and skip_rows, if given, are
+    passed on to format_table for every table. A body row that
+    drop_empty_rows, skip_rows or max_rows leaves out goes with its line
+    ending, so the lines around the table stay where they were. A transposed table can have more or fewer lines than it
     had: its lines end as its header line did, but for the last, which ends
     as the table's last line did.
 
@@ -100,6 +102,7 @@ def format_text(
     check_columns(columns)
     check_truncate(truncate)
     check_max_rows(max_rows)
+    check_skip_rows(skip_rows)
     parts = text.split("\n")
     # Each line keeps its own ending ("\n", "\r\n" or none) so it can be put back.
     bodies = [part[:-1] if part.endswith("\r") else part for part in parts]
@@ -134,6 +137,7 @@ def format_text(
                 strip_code=strip_code,
                 max_rows=max_rows,
                 strip_bold=strip_bold,
+                skip_rows=skip_rows,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -164,6 +168,8 @@ def format_text(
                     bodies[index], strip_code=strip_code, strip_bold=strip_bold
                 )
             ]
+            if skip_rows:
+                del kept[2:2 + skip_rows]  # skip_rows left out the first ones
             del kept[len(rows):]  # max_rows left out the rows after these
             kept[-1] = endings[end - 1]
             endings[start:end] = kept
@@ -415,6 +421,13 @@ def main(argv=None):
         "and the alignment row are always kept",
     )
     parser.add_argument(
+        "--skip-rows",
+        type=_non_negative,
+        metavar="N",
+        help="write every table without its first N body rows; the header "
+        "and the alignment row are always kept",
+    )
+    parser.add_argument(
         "--tabs",
         action="store_true",
         help="read tab-separated lines instead of Markdown and print them "
@@ -509,6 +522,7 @@ def main(argv=None):
                 strip_code=args.strip_code,
                 max_rows=args.max_rows,
                 strip_bold=args.strip_bold,
+                skip_rows=args.skip_rows,
             )
             if args.end_of_line is not None:
                 result = set_line_endings(result, args.end_of_line)

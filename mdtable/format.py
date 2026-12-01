@@ -116,6 +116,16 @@ def check_max_rows(count):
         )
 
 
+def check_skip_rows(count):
+    """Raise ValueError unless count is None or an integer that is 0 or more."""
+    if count is None:
+        return
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise ValueError(
+            f"skip rows must be an integer that is 0 or more, not {count!r}"
+        )
+
+
 def truncate_chars(cell: str, length: int) -> str:
     """Return cell cut to length characters, the last of them an ellipsis.
 
@@ -470,6 +480,7 @@ def format_table(
     strip_code=False,
     max_rows=None,
     strip_bold=False,
+    skip_rows=None,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -586,6 +597,17 @@ def format_table(
     and every other option and the column widths see the cells without
     those markers.
 
+    With skip_rows, an integer that is 0 or more, the first skip_rows body
+    rows are left out, so the result can have fewer lines than lines; 0
+    leaves the table whole, and a table with no more body rows than that
+    keeps only its header and delimiter row. The rows are counted as they
+    are written: after drop_empty_rows, transpose and sort. It is done just
+    before max_rows, which then counts the rows that are left: skip_rows 2
+    with max_rows 3 writes the third to the fifth row. The column widths and
+    number_rows see only the rows kept. A row with more cells than the
+    header is still refused, kept or not. Anything but such an integer
+    raises ValueError.
+
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
     """
@@ -601,6 +623,7 @@ def format_table(
     check_compact(compact, min_width)
     check_columns(columns)
     check_max_rows(max_rows)
+    check_skip_rows(skip_rows)
     rows = [_split_row(line) for line in lines]
     if strip_bold:
         for row in (rows[0], *rows[2:]):
@@ -641,6 +664,8 @@ def format_table(
             markers[column] = ALIGNMENTS[name]
     if sort is not None and sort <= column_count:
         rows[2:] = sort_rows(rows[2:], sort - 1, reverse)
+    if skip_rows is not None:
+        del rows[2:2 + skip_rows]
     if max_rows is not None:
         del rows[2 + max_rows:]
     if header_case is not None:
