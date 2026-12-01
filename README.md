@@ -722,6 +722,44 @@ becomes
 | Fig        | 12000 |
 ```
 
+Leave out the first 2 body rows of every table:
+
+```sh
+python3 -m mdtable --skip-rows 2 notes.md
+```
+
+`--skip-rows N` writes every table of the input with its header and its
+alignment row but without its first `N` body rows. A table with `N` body rows
+or fewer keeps only the header and the alignment row, and `--skip-rows 0`
+leaves every row in. The lines around the table are untouched. `N` must be a
+whole number that is 0 or more; anything else, such as `-1` or `two`, is
+wrong usage (exit code 2). The rows are counted as they are written, so after
+`--drop-empty-rows` has left some out, after `--transpose`, and after
+`--sort` or `--sort-desc` has ordered them. `--max-rows` counts the rows that
+`--skip-rows` leaves: `--skip-rows 2 --max-rows 3` gives the third to the
+fifth row. The columns are as wide as the cells kept, and `--number-rows`
+numbers the rows kept from 1. A row with more cells than the header is still
+refused, also one that would be left out. It combines with the other
+options, `--tabs`, `--check` (a table is then not formatted unless `N` is 0
+or it has no body rows), `--diff` and `--write` among them. Without
+`--skip-rows` the output is as before. With `--skip-rows 2`, this table
+
+```markdown
+| Item | Qty |
+|---|--:|
+| Watermelon | 2 |
+| Fig | 12000 |
+| Apple | 14 |
+```
+
+becomes
+
+```markdown
+| Item  |  Qty |
+| ----- | ---: |
+| Apple |   14 |
+```
+
 Turn tab-separated data into a table:
 
 ```sh
@@ -960,6 +998,8 @@ After:
   takes the columns of what the first run left.
 - `--max-rows` removes the other rows for good: formatting the result again
   does not bring them back.
+- `--skip-rows` removes the first rows for good, and is not a formatting
+  that settles: running it again on the result leaves out `N` more rows.
 - `--transpose` drops the columns' alignments for good: transposing the
   result again brings the rows and columns back, but not the alignments.
 - A table inside a block quote (lines starting with `>`) is left as it is,
