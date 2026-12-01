@@ -357,20 +357,90 @@ def strip_code(cell: str) -> str:
     return "".join(pieces)
 
 
-def is_empty_row(line: str, *, strip_code: bool = False) -> bool:
+_ESCAPE_TICKS_OR_STARS = re.compile(r"\\.|`+|[*]+")
+
+
+def _strip_bold_once(cell: str) -> str:
+    """Return cell without the markers of the bold spans found in one pass."""
+    # The runs of two or more asterisks that are neither escaped nor inside
+    # a code span: only these can mark bold text.
+    runs = []
+    position = 0
+    while True:
+        token = _ESCAPE_TICKS_OR_STARS.search(cell, position)
+        if token is None:
+            break
+        position = token.end()
+        if token[0][0] == "`":
+            for run in _TICKS.finditer(cell, token.end()):
+                if len(run[0]) == len(token[0]):
+                    position = run.end()
+                    break
+        elif token[0][0] == "*" and len(token[0]) >= 2:
+            runs.append(token.span())
+    pieces = []
+    position = 0
+    index = 0
+    while index < len(runs):
+        start, end = runs[index]
+        index += 1
+        if end == len(cell) or cell[end].isspace():
+            continue  # no text right after it: it opens nothing
+        for other in range(index, len(runs)):
+            closer_start, closer_end = runs[other]
+            if not cell[closer_start - 1].isspace():
+                break
+        else:
+            break  # nothing closes this run, so nothing closes a later one
+        # Whole pairs of asterisks go; an odd one is emphasis and stays.
+        gone = min(end - start, closer_end - closer_start) // 2 * 2
+        pieces.append(cell[position:start])
+        pieces.append(cell[start + gone:closer_end - gone])
+        position = closer_end
+        index = other + 1
+    pieces.append(cell[position:])
+    return "".join(pieces)
+
+
+def strip_bold(cell: str) -> str:
+    """Return cell without the ** markers around its bold text.
+
+    Bold text starts at a run of two or more asterisks with text right after
+    it and ends at the next such run with text right before it; the text is
+    kept and the two asterisks go from each end, so "**a** b" gives "a b".
+    A third asterisk is emphasis and stays: "***a***" gives "*a*". Asterisks
+    that close nothing, that have a space where the text should be, that a
+    backslash escapes or that are inside a code span are kept, and so is
+    everything outside the bold text. Bold marked with underscores is left
+    alone. The result has no bold text left in it.
+    """
+    while True:
+        stripped = _strip_bold_once(cell)
+        if stripped == cell:
+            return cell
+        cell = stripped
+
+
+def is_empty_row(
+    line: str, *, strip_code: bool = False, strip_bold: bool = False
+) -> bool:
     """Say whether every cell of the table row line is empty.
 
     A cell is empty when it holds nothing or only white space of any kind. A
     line with no cell at all counts as empty too. With strip_code, a cell is
-    judged by what is left of it without its code spans' backticks.
+    judged by what is left of it without its code spans' backticks, and with
+    strip_bold without its bold text's asterisks, which go first.
     """
     cells = _split_row(line)
+    if strip_bold:
+        cells = [_strip_bold(cell) for cell in cells]
     if strip_code:
         cells = [_strip_code(cell) for cell in cells]
     return not any(cell.strip() for cell in cells)
 
 
 _strip_code = strip_code  # format_table has an option called strip_code
+_strip_bold = strip_bold  # and one called strip_bold
 
 
 def check_compact(compact, min_width=None):
@@ -399,6 +469,7 @@ def format_table(
     sort_desc=None,
     strip_code=False,
     max_rows=None,
+    strip_bold=False,
 ) -> list[str]:
     """Align a header, delimiter row, and optional body, without line endings.
 
@@ -446,8 +517,8 @@ def format_table(
 
     With strip, every kind of white space is removed from both ends of each
     cell, not only the spaces and tabs that are always removed: a no-break or
-    ideographic space, for one. This is done first (only strip_code is done
-    before it), so sorting, max_width and
+    ideographic space, for one. This is done first (only strip_bold and
+    strip_code are done before it), so sorting, max_width and
     the column widths see the stripped cells. Spaces inside a cell are kept.
 
     With drop_empty_rows, a body row whose cells are all empty (see
@@ -494,8 +565,9 @@ def format_table(
     With strip_code, the backticks around the inline code spans of the
     header's and the body's cells are removed and the code's text kept, as
     strip_code does; spaces and tabs this leaves at a cell's ends go too.
-    This is done before anything else, strip included, so every other option
-    and the column widths see the cells without those backticks.
+    This is done before anything else but strip_bold, strip included, so
+    every other option and the column widths see the cells without those
+    backticks.
 
     With max_rows, an integer that is 0 or more, only the first max_rows
     body rows are written, so the result can have fewer lines than lines; a
@@ -506,6 +578,13 @@ def format_table(
     number_rows see only the rows kept. A row with more cells than the
     header is still refused, kept or not. Anything but such an integer
     raises ValueError.
+
+    With strip_bold, the ** markers around the bold text of the header's
+    and the body's cells are removed and the text kept, as strip_bold does.
+    This is done before anything else, strip_code included, so asterisks
+    inside a code span stay even when strip_code then takes its backticks,
+    and every other option and the column widths see the cells without
+    those markers.
 
     The header sets the number of columns. A row with fewer cells gains empty
     ones; a row with more raises RowTooLongError, which names the row.
@@ -523,6 +602,9 @@ def format_table(
     check_columns(columns)
     check_max_rows(max_rows)
     rows = [_split_row(line) for line in lines]
+    if strip_bold:
+        for row in (rows[0], *rows[2:]):
+            row[:] = [_strip_bold(cell) for cell in row]
     if strip_code:
         for row in (rows[0], *rows[2:]):
             row[:] = [_strip_code(cell).strip(" \t") for cell in row]

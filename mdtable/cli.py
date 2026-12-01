@@ -65,6 +65,7 @@ def format_text(
     sort_desc=None,
     strip_code=False,
     max_rows=None,
+    strip_bold=False,
     stats=None,
 ):
     """Return text with every pipe table formatted and all else untouched.
@@ -74,8 +75,8 @@ def format_text(
 
     max_width, min_width, sort, reverse, header_case, compact, outer_pipes,
     strip, drop_empty_rows, columns, number_rows, transpose, truncate,
-    sort_desc, strip_code and max_rows, if given, are passed on to
-    format_table for every table. A body row that drop_empty_rows or
+    sort_desc, strip_code, max_rows and strip_bold, if given, are passed on
+    to format_table for every table. A body row that drop_empty_rows or
     max_rows leaves out goes with its line ending, so the lines around the
     table stay where they were. A transposed table can have more or fewer lines than it
     had: its lines end as its header line did, but for the last, which ends
@@ -132,6 +133,7 @@ def format_text(
                 sort_desc=sort_desc,
                 strip_code=strip_code,
                 max_rows=max_rows,
+                strip_bold=strip_bold,
             )
         except RowTooLongError as error:
             raise ValueError(
@@ -158,7 +160,9 @@ def format_text(
                 for index in range(start, end)
                 if index < start + 2
                 or not drop_empty_rows
-                or not is_empty_row(bodies[index], strip_code=strip_code)
+                or not is_empty_row(
+                    bodies[index], strip_code=strip_code, strip_bold=strip_bold
+                )
             ]
             del kept[len(rows):]  # max_rows left out the rows after these
             kept[-1] = endings[end - 1]
@@ -319,6 +323,12 @@ def main(argv=None):
         action="store_true",
         help="remove the backticks around inline code in every table's "
         "cells, keeping the code's text",
+    )
+    parser.add_argument(
+        "--strip-bold",
+        action="store_true",
+        help="remove the ** around bold text in every table's cells, "
+        "keeping the text",
     )
     parser.add_argument(
         "--drop-empty-rows",
@@ -498,6 +508,7 @@ def main(argv=None):
                 sort_desc=args.sort_desc,
                 strip_code=args.strip_code,
                 max_rows=args.max_rows,
+                strip_bold=args.strip_bold,
             )
             if args.end_of_line is not None:
                 result = set_line_endings(result, args.end_of_line)
